@@ -106,10 +106,13 @@
 			]
 		}
 	},
-	"encryptedNative": ["xiaomiBindkeys", "bthomeBindkeys"],
-	"protectedNative": ["xiaomiBindkeys", "bthomeBindkeys"],
+	"encryptedNative": ["xiaomiBindkeys", "bthomeBindkeys", "androidPairingToken"],
+	"protectedNative": ["xiaomiBindkeys", "bthomeBindkeys", "androidPairingToken"],
 	"native": {
 		"services": "",
+		"androidPairingGateway": "",
+		"androidPairingFingerprint": "",
+		"androidPairingToken": "",
 		"hciDevice": 0,
 		"scanIntervalMinutes": 0,
 		"scanWindowSeconds": 10,
@@ -181,6 +184,19 @@
 				"read": true,
 				"write": false,
 				"def": "poweredOff"
+			},
+			"native": {}
+		},
+		{
+			"_id": "info.androidPairing",
+			"type": "state",
+			"common": {
+				"name": "Android pairing status",
+				"role": "text",
+				"type": "string",
+				"read": true,
+				"write": false,
+				"def": ""
 			},
 			"native": {}
 		},
