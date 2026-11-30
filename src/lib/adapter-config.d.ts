@@ -14,6 +14,9 @@ declare global {
 			 * commas, semicolons, spaces or line breaks. Missing in old configurations.
 			 */
 			remoteServers?: string;
+			androidPairingGateway?: string;
+			androidPairingFingerprint?: string;
+			androidPairingToken?: string;
 			hciDevice: number | string;
 			scanIntervalMinutes?: number;
 			scanWindowSeconds?: number;

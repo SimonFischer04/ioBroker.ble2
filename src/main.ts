@@ -198,6 +198,7 @@ const adapter = utils.adapter({
 		);
 		await processor.restoreRssiTimers();
 		await processor.startSuggestions();
+		await adapter.setStateAsync("info.androidPairing", "", true);
 		const handleAdvertisement = (peripheral: PeripheralInfo): void => {
 			processor!.process(peripheral).catch((e) => {
 				adapter.log.error(

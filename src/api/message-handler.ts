@@ -11,12 +11,19 @@ import {
 import { parseGattRequest } from "../lib/gatt-request";
 import { getHciOptions, parseHciPorts } from "../lib/hci-ports";
 import type { PluginHost } from "../lib/plugin-host";
+import {
+	androidPairingOptions,
+	pairAndroidDevice,
+	type AndroidPairingResult,
+} from "../transports/android-pairing";
 import type { RemoteGatewayTransport } from "../transports/remote-gateway";
 
 /** The commands of the core. Plugins cannot take them over. */
 export const CORE_COMMANDS: readonly string[] = [
 	"getHCIOptions",
 	"getHCIPorts",
+	"getAndroidPairingGateways",
+	"pairAndroidDevice",
 	...Object.values(GatewayCommands),
 ];
 
@@ -45,6 +52,7 @@ export function createMessageHandler(
 	ctx: MessageHandlerContext,
 ): (obj: ioBroker.Message) => void {
 	const { adapter } = ctx;
+	let androidPairingRunning = false;
 
 	return (obj) => {
 		if (!obj) {
@@ -62,6 +70,52 @@ export function createMessageHandler(
 		const sender = obj.from.replace(/^system\.adapter\./, "");
 
 		switch (obj.command) {
+			case "getAndroidPairingGateways":
+				respond(androidPairingOptions(adapter.config));
+				return;
+
+			case "pairAndroidDevice":
+				if (!obj.callback) {
+					return;
+				}
+				if (androidPairingRunning) {
+					respond({
+						error: "Android pairing is already in progress.",
+					});
+					return;
+				}
+				androidPairingRunning = true;
+				// Android can wait longer for the PIN dialog than the Admin message timeout.
+				respond({ result: "Pairing started." });
+				void adapter
+					.setStateAsync(
+						"info.androidPairing",
+						"Pairing in progress",
+						true,
+					)
+					.then(async () => {
+						const reply = await toResponse(() =>
+							pairAndroidDevice(adapter.config, obj.message),
+						);
+						const status = reply.error
+							? reply.error.message
+							: describeAndroidPairing(reply.result);
+						await adapter.setStateAsync(
+							"info.androidPairing",
+							status,
+							true,
+						);
+					})
+					.catch(() =>
+						adapter.log.warn(
+							"Could not update the Android pairing status.",
+						),
+					)
+					.finally(() => {
+						androidPairingRunning = false;
+					});
+				return;
+
 			case "getHCIOptions":
 			case "getHCIPorts":
 				if (!obj.callback) {
@@ -182,4 +236,23 @@ export function createMessageHandler(
 				return;
 		}
 	};
+}
+
+function describeAndroidPairing({
+	state,
+	pinDelivery,
+	pairingVariant,
+}: AndroidPairingResult): string {
+	if (state === "bonded" || state === "already_bonded") {
+		return state === "already_bonded"
+			? "Thermometer already paired."
+			: "Thermometer paired.";
+	}
+	if (
+		pinDelivery === "system_dialog" ||
+		pinDelivery === "platform_rejected"
+	) {
+		return "Android requires the PIN in its system pairing dialog.";
+	}
+	return `Pairing ended with ${state} (PIN ${pinDelivery}, variant ${pairingVariant ?? "unknown"}).`;
 }

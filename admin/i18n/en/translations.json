@@ -91,5 +91,14 @@
     "Suggest frequently seen Bluetooth devices": "Suggest frequently seen Bluetooth devices",
     "Show suggestions at info.suggestedDevices. Open the state in Objects to see the addresses.": "Show suggestions at info.suggestedDevices. Open the state in Objects to see the addresses.",
     "LYWSD02 clock sync (MAC addresses)": "LYWSD02 clock sync (MAC addresses)",
-    "Add one factory-firmware LYWSD02 per line to set its clock daily through a gateway.": "Add one factory-firmware LYWSD02 per line to set its clock daily through a gateway."
+    "Add one factory-firmware LYWSD02 per line to set its clock daily through a gateway.": "Add one factory-firmware LYWSD02 per line to set its clock daily through a gateway.",
+    "Android BLE proxy": "Android BLE proxy",
+    "Android scanner": "Android scanner",
+    "TLS certificate fingerprint": "TLS certificate fingerprint",
+    "Android owner token": "Android owner token",
+    "Pairing PIN": "Pairing PIN",
+    "Pair thermometer": "Pair thermometer",
+    "Save the gateway settings before pairing.": "Save the gateway settings before pairing.",
+    "Android pairing status": "Android pairing status",
+    "Pairing started.": "Pairing started."
 }

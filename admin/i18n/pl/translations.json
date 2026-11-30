@@ -91,5 +91,14 @@
     "Enter a valid Bluetooth MAC address.": "Wpisz prawidłowy adres MAC Bluetooth.",
     "Enter a 32-digit hexadecimal bindkey.": "Wpisz klucz złożony z 32 cyfr szesnastkowych.",
     "LYWSD02 clock sync (MAC addresses)": "Synchronizacja zegara LYWSD02 (adresy MAC)",
-    "Add one factory-firmware LYWSD02 per line to set its clock daily through a gateway.": "Dodaj po jednym LYWSD02 z fabrycznym oprogramowaniem na wiersz, aby ustawiać zegar codziennie przez bramę."
+    "Add one factory-firmware LYWSD02 per line to set its clock daily through a gateway.": "Dodaj po jednym LYWSD02 z fabrycznym oprogramowaniem na wiersz, aby ustawiać zegar codziennie przez bramę.",
+    "Android BLE proxy": "Serwer proxy BLE na Androidzie",
+    "Android scanner": "Skaner Android",
+    "TLS certificate fingerprint": "Odcisk certyfikatu TLS",
+    "Android owner token": "Token właściciela Androida",
+    "Pairing PIN": "Kod PIN do parowania",
+    "Pair thermometer": "Sparuj termometr",
+    "Save the gateway settings before pairing.": "Zapisz ustawienia bramki przed parowaniem.",
+    "Android pairing status": "Stan parowania w Androidzie",
+    "Pairing started.": "Rozpoczęto parowanie."
 }

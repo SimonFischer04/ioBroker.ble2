@@ -91,5 +91,14 @@
     "Enter a valid Bluetooth MAC address.": "Введите действительный MAC-адрес Bluetooth.",
     "Enter a 32-digit hexadecimal bindkey.": "Введите ключ из 32 шестнадцатеричных цифр.",
     "LYWSD02 clock sync (MAC addresses)": "Синхронизация часов LYWSD02 (MAC-адреса)",
-    "Add one factory-firmware LYWSD02 per line to set its clock daily through a gateway.": "Добавьте по одному LYWSD02 с заводской прошивкой на строку, чтобы ежедневно устанавливать часы через шлюз."
+    "Add one factory-firmware LYWSD02 per line to set its clock daily through a gateway.": "Добавьте по одному LYWSD02 с заводской прошивкой на строку, чтобы ежедневно устанавливать часы через шлюз.",
+    "Android BLE proxy": "BLE-прокси на Android",
+    "Android scanner": "Сканер Android",
+    "TLS certificate fingerprint": "Отпечаток сертификата TLS",
+    "Android owner token": "Токен владельца Android",
+    "Pairing PIN": "ПИН-код для сопряжения",
+    "Pair thermometer": "Сопрячь термометр",
+    "Save the gateway settings before pairing.": "Сохраните настройки шлюза перед сопряжением.",
+    "Android pairing status": "Состояние сопряжения в Android",
+    "Pairing started.": "Сопряжение начато."
 }

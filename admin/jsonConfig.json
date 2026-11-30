@@ -534,6 +534,93 @@
                 }
             }
         },
+        "_androidPairing": {
+            "type": "panel",
+            "label": "Android BLE proxy",
+            "items": {
+                "androidPairingGateway": {
+                    "type": "selectSendTo",
+                    "label": "Android scanner",
+                    "command": "getAndroidPairingGateways",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 4,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "androidPairingFingerprint": {
+                    "type": "text",
+                    "label": "TLS certificate fingerprint",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 4,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "androidPairingToken": {
+                    "type": "password",
+                    "label": "Android owner token",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 4,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "_androidPairAddress": {
+                    "type": "text",
+                    "label": "Bluetooth MAC address",
+                    "doNotSave": true,
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "_androidPairPin": {
+                    "type": "password",
+                    "label": "Pairing PIN",
+                    "maxLength": 6,
+                    "doNotSave": true,
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "_pairAndroidDevice": {
+                    "type": "sendTo",
+                    "label": "Pair thermometer",
+                    "help": "Save the gateway settings before pairing.",
+                    "command": "pairAndroidDevice",
+                    "jsonData": "{\"address\":\"${data._androidPairAddress}\",\"pin\":\"${data._androidPairPin}\"}",
+                    "result": {
+                        "Pairing started.": "Pairing started."
+                    },
+                    "disabled": "!data.androidPairingGateway || !/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i.test(data._androidPairAddress || '') || !/^[0-9]{6}$/.test(data._androidPairPin || '')",
+                    "showProcess": true,
+                    "doNotSave": true,
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "_androidPairingStatus": {
+                    "type": "state",
+                    "label": "Android pairing status",
+                    "oid": "info.androidPairing",
+                    "foreign": false,
+                    "control": "text",
+                    "readOnly": true,
+                    "doNotSave": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                }
+            }
+        },
         "_bluetooth": {
             "type": "panel",
             "label": "Bluetooth device map",

@@ -91,5 +91,14 @@
     "Enter a valid Bluetooth MAC address.": "Introduza um endereço MAC Bluetooth válido.",
     "Enter a 32-digit hexadecimal bindkey.": "Introduza uma chave com 32 dígitos hexadecimais.",
     "LYWSD02 clock sync (MAC addresses)": "Sincronização do relógio LYWSD02 (endereços MAC)",
-    "Add one factory-firmware LYWSD02 per line to set its clock daily through a gateway.": "Adicione um LYWSD02 com firmware de fábrica por linha para acertar o relógio diariamente através de um gateway."
+    "Add one factory-firmware LYWSD02 per line to set its clock daily through a gateway.": "Adicione um LYWSD02 com firmware de fábrica por linha para acertar o relógio diariamente através de um gateway.",
+    "Android BLE proxy": "Proxy BLE para Android",
+    "Android scanner": "Scanner Android",
+    "TLS certificate fingerprint": "Impressão digital do certificado TLS",
+    "Android owner token": "Token do proprietário do Android",
+    "Pairing PIN": "PIN de emparelhamento",
+    "Pair thermometer": "Emparelhar termómetro",
+    "Save the gateway settings before pairing.": "Guarde as definições do gateway antes de emparelhar.",
+    "Android pairing status": "Estado do emparelhamento no Android",
+    "Pairing started.": "Emparelhamento iniciado."
 }

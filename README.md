@@ -80,6 +80,14 @@ Things to know:
 
 Up to version 0.14 there was a single server (setting "Use remote server"), which disabled the Bluetooth adapter of the host. Such a configuration is moved to the new setting when the adapter starts, and the Bluetooth adapter of the host stays disabled.
 
+### Pairing through an Android scanner
+
+1. Start the gateway in the [Android BLE proxy demo app](https://github.com/SimonFischer04/iobroker-ble-proxy-demoapp). Add the scanner's address under **Remote scan servers** and save the settings.
+2. Open **Android BLE proxy** in the `ble2` instance settings. Select the Android scanner and copy the TLS certificate fingerprint and owner token from the app. Save these settings once.
+3. Enter the thermometer's Bluetooth MAC address and six-digit PIN, then select **Pair thermometer**. Check **Android pairing status** for the result. The phone needs to have seen the thermometer during the last five minutes.
+
+The PIN travels over a certificate-pinned TLS connection on port 8735. The adapter keeps the PIN out of its saved configuration and states. Depending on Android and the thermometer's pairing mode, the phone can ask you to enter the PIN in its system dialog. The prototype provides scanning and pairing. GATT reads and writes through Android are still pending.
+
 ## Receiving advertisements from other adapters
 Other adapters can deliver the BLE advertisements they receive, e.g. from ESPHome Bluetooth proxies distributed in the house. They are handled exactly like the ones received by the local Bluetooth adapter: the same plugins, the same objects and states. The device ID is the MAC address in lowercase, no matter which receiver delivered the advertisement.
 
@@ -398,6 +406,7 @@ No `NPM_TOKEN` secret is needed. The deploy job has `id-token: write` for npm au
 * **BREAKING:** Require js-controller 7.2.2 or newer; update adapter-core and release tools, repository metadata, and Dependabot configuration.
 -->
 ### __WORK IN PROGRESS__
+* Start PIN pairing via the Android BLE proxy directly from the instance settings.
 * Read Mi Flora battery levels through a connecting gateway.
 * Allow a named GATT gateway for devices that have not been observed.
 * Read calibrated Parrot Flower Power data through a connecting gateway.
