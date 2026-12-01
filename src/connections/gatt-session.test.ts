@@ -1,7 +1,10 @@
 import { expect } from "chai";
 import { GatewayError } from "../lib/gateway-error";
 import { GattSession } from "./gatt-session";
-import { FakeLink } from "./test-fakes";
+import { FAKE_SERVICES, FakeLink } from "./test-fakes";
+
+const OG = "esphome.0:proxy-og";
+const DEVICE = "a4:c1:38:12:34:56";
 
 const SERVICE = "00001f10-0000-1000-8000-00805f9b34fb";
 const CHARACTERISTIC = "00001f1f-0000-1000-8000-00805f9b34fb";
@@ -93,6 +96,30 @@ describe("connections/gatt-session => GattSession", () => {
 		link.notify(32, Buffer.from("55", "hex"));
 		link.notify(32, Buffer.from("23", "hex"));
 		expect(received).to.deep.equal(["55", "23"]);
+	});
+
+	it("switches the CCCD on after subscribing: notifications if possible, else indications", async () => {
+		await session.subscribe("1f10", "1f1f", () => {});
+		expect(link.calls.slice(-2)).to.deep.equal([
+			"subscribe 32",
+			"writeDescriptor 33 0100",
+		]);
+
+		const indicateOnly = structuredClone(FAKE_SERVICES);
+		indicateOnly[0].characteristics[0].properties = 0x20;
+		const other = new FakeLink(OG, DEVICE);
+		other.services = indicateOnly;
+		await new GattSession(other).subscribe("1f10", "1f1f", () => {});
+		expect(other.calls).to.include("writeDescriptor 33 0200");
+
+		const noCccd = structuredClone(FAKE_SERVICES);
+		noCccd[0].characteristics[0].descriptors = [];
+		const third = new FakeLink(OG, DEVICE);
+		third.services = noCccd;
+		await new GattSession(third).subscribe("1f10", "1f1f", () => {});
+		expect(
+			third.calls.filter((c) => c.startsWith("writeDescriptor")),
+		).to.deep.equal([]);
 	});
 
 	it("rejects everything after close() and disconnects once", async () => {

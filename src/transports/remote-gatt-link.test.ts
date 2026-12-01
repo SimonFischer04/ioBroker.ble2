@@ -171,6 +171,15 @@ describe("transports/remote-gateway => links through gateways of other adapters"
 		adapter.answer("gatt:subscribe", {});
 		await subscribe;
 
+		const descriptor = link.writeDescriptor(33, Buffer.from("0100", "hex"));
+		expect(adapter.last("gatt:writeDescriptor").message).to.deep.equal({
+			...target,
+			handle: 33,
+			data: "AQA=",
+		});
+		adapter.answer("gatt:writeDescriptor", {});
+		await descriptor;
+
 		const disconnect = link.disconnect();
 		expect(adapter.last("gatt:disconnect").message).to.deep.equal(target);
 		adapter.answer("gatt:disconnect", {});

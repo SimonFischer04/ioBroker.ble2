@@ -161,6 +161,12 @@ exports.runTests = function (suite) {
 				.filter((c) => c.command === "gatt:write")
 				.map((c) => c.message);
 			expect(writes.map((w) => w.handle)).to.deep.equal([32, 32, 32]);
+			// The CCCD of the command characteristic is switched on after gatt:subscribe
+			expect(gateway.descriptorWrites).to.deep.equal(["33 0100"]);
+			const order = gateway.commands.map((c) => c.command);
+			expect(order.indexOf("gatt:writeDescriptor")).to.be.greaterThan(
+				order.indexOf("gatt:subscribe"),
+			);
 			expect(writes.map((w) => w.withResponse)).to.deep.equal([
 				false,
 				false,

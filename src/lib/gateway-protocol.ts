@@ -49,6 +49,7 @@ export const GattCommands = {
 	read: "gatt:read",
 	write: "gatt:write",
 	subscribe: "gatt:subscribe",
+	writeDescriptor: "gatt:writeDescriptor",
 	/** Only for gateways with the feature "writeSequence" */
 	writeSequence: "gatt:writeSequence",
 } as const;
@@ -272,6 +273,14 @@ export interface GattWriteRequest extends GattTarget {
 	data: string;
 	/** true = wait for the device to confirm the write */
 	withResponse: boolean;
+}
+
+/** Payload of "gatt:writeDescriptor" */
+export interface GattWriteDescriptorRequest extends GattTarget {
+	/** Handle of the descriptor */
+	handle: number;
+	/** The value, base64 encoded */
+	data: string;
 }
 
 /** Payload of "gatt:writeSequence" */

@@ -87,6 +87,8 @@ export class FakePvvxDevice implements GattLink {
 		dataPackets: 0,
 	};
 	public disconnects = 0;
+	/** Descriptor writes as "<handle> <hex>" */
+	public readonly descriptorWrites: string[] = [];
 	private listener: ((data: Buffer) => void) | undefined;
 
 	/** The pvvx command service and the Telink update service, with the handles the tests use */
@@ -282,6 +284,17 @@ export class FakePvvxDevice implements GattLink {
 			await this.write(handle, entry, withResponse);
 		}
 		return readAfter ? this.read(handle) : undefined;
+	}
+
+	/**
+	 * Records the descriptor writes, e.g. switching on the CCCD
+	 *
+	 * @param handle Handle of the descriptor
+	 * @param data The value
+	 */
+	public writeDescriptor(handle: number, data: Buffer): Promise<void> {
+		this.descriptorWrites.push(`${handle} ${data.toString("hex")}`);
+		return Promise.resolve();
 	}
 
 	/**

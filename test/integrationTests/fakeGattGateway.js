@@ -77,6 +77,8 @@ class FakeGattGateway {
 		this.silent = new Set();
 		/** Subscribed handles as "<gatewayId>|<address>|<handle>" */
 		this.subscriptions = new Set();
+		/** Descriptor writes as "<handle> <hex>" */
+		this.descriptorWrites = [];
 		/**
 		 * Answers writes with notifications, see setWriteHandler()
 		 *
@@ -192,6 +194,7 @@ class FakeGattGateway {
 		this.failConnect = {};
 		this.connectDelayMs = {};
 		this.silent.clear();
+		this.descriptorWrites.length = 0;
 	}
 
 	/**
@@ -302,6 +305,11 @@ class FakeGattGateway {
 			}
 			case "gatt:subscribe":
 				this.subscriptions.add(`${key}|${message.handle}`);
+				return { error: null, result: {} };
+			case "gatt:writeDescriptor":
+				this.descriptorWrites.push(
+					`${message.handle} ${Buffer.from(message.data, "base64").toString("hex")}`,
+				);
 				return { error: null, result: {} };
 			default:
 				return FakeGattGateway.error(
