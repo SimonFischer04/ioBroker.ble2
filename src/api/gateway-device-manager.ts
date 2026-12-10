@@ -1,0 +1,352 @@
+import type { AdapterInstance } from "@iobroker/adapter-core";
+import {
+	DeviceManagement,
+	type ActionContext,
+	type DeviceInfo,
+	type DeviceLoadContext,
+	type DeviceRefresh,
+	type InstanceDetails,
+	type JsonFormSchema,
+} from "@iobroker/dm-utils";
+import type { GatewayRegistry } from "../gateways/gateway-registry";
+import { errorMessage } from "../lib/gateway-error";
+import {
+	describeAndroidPairing,
+	type createAndroidPairing,
+} from "../transports/android-pairing";
+import {
+	getAndroidPairingProfiles,
+	parseAndroidPairingProfile,
+	type AndroidPairingProfile,
+} from "../transports/android-pairing-settings";
+import {
+	formatRemoteServer,
+	parseServer,
+	parseServerList,
+	type RemoteServer,
+} from "../transports/server-list";
+
+const GATEWAY_FORM: JsonFormSchema = {
+	type: "panel",
+	items: {
+		endpoint: {
+			type: "text",
+			label: "Remote scanner address",
+			help: "Enter a host or host:port. Saving restarts the BLE adapter.",
+		},
+		android: { type: "checkbox", label: "Enable Android PIN pairing" },
+		fingerprint: {
+			type: "text",
+			label: "TLS certificate fingerprint",
+			hidden: "!data.android",
+		},
+		token: {
+			type: "password",
+			label: "Android owner token",
+			help: "Leave blank to keep the token for the current certificate.",
+			hidden: "!data.android",
+		},
+	},
+};
+
+const PAIRING_FORM: JsonFormSchema = {
+	type: "panel",
+	items: {
+		address: { type: "text", label: "Bluetooth MAC address" },
+		pin: { type: "password", label: "Pairing PIN", maxLength: 6 },
+	},
+};
+
+/** Lists the adapter's gateways and manages its TCP scanners. */
+export class GatewayDeviceManager extends DeviceManagement {
+	private saving = false;
+
+	/**
+	 * Registers the Device Manager message listener.
+	 *
+	 * @param adapter The running BLE adapter.
+	 * @param gateways The live gateway registry.
+	 * @param pair The shared Android pairing function.
+	 */
+	public constructor(
+		adapter: AdapterInstance,
+		private readonly gateways: GatewayRegistry,
+		private readonly pair: ReturnType<typeof createAndroidPairing>,
+	) {
+		super(adapter);
+	}
+
+	protected override get log(): ioBroker.Logger {
+		// The library's debug output includes form submissions, which can contain tokens and PINs.
+		return { ...super.log, debug: () => undefined };
+	}
+
+	protected override getInstanceInfo(): InstanceDetails {
+		return {
+			apiVersion: "v3",
+			actions: [
+				{
+					id: "addGateway",
+					icon: "add",
+					title: "Add remote gateway",
+					handler: async (context) => ({
+						refresh: await this.editGateway(context),
+					}),
+				},
+			],
+		};
+	}
+
+	protected override loadDevices(context: DeviceLoadContext<string>): void {
+		const profiles = getAndroidPairingProfiles(this.adapter.config);
+		const { servers } = parseServerList(this.adapter.config.remoteServers);
+		const discovered = this.gateways
+			.list()
+			.filter(({ type }) => type !== "server");
+		context.setTotalDevices(servers.length + discovered.length);
+		for (const server of servers) {
+			context.addDevice(
+				this.scannerDevice(server, profiles.has(server.gatewayId)),
+			);
+		}
+		for (const gateway of discovered) {
+			context.addDevice({
+				id: gateway.id,
+				name:
+					gateway.type === "local"
+						? "Local Bluetooth adapter"
+						: gateway.id,
+				status: {
+					connection: gateway.connected
+						? "connected"
+						: "disconnected",
+				},
+			});
+		}
+	}
+
+	private scannerDevice(
+		server: RemoteServer,
+		android: boolean,
+	): DeviceInfo<string> {
+		const { gatewayId } = server;
+		const device: DeviceInfo<string> = {
+			id: gatewayId,
+			name: formatRemoteServer(server),
+			model: android ? "Android BLE proxy" : "Remote BLE scanner",
+			status: {
+				connection: this.gateways.get(gatewayId)?.connected
+					? "connected"
+					: "disconnected",
+			},
+			actions: [
+				{
+					id: "settings",
+					icon: "settings",
+					description: "Edit remote gateway",
+					handler: async (_, context) => ({
+						refresh: (await this.editGateway(context, server))
+							? "all"
+							: "none",
+					}),
+				},
+				{
+					id: "remove",
+					icon: "delete",
+					description: "Remove remote gateway",
+					handler: async (_, context) => ({
+						refresh: (await this.removeGateway(context, server))
+							? "all"
+							: "none",
+					}),
+				},
+			],
+		};
+		if (android) {
+			device.actions?.push({
+				id: "pair",
+				icon: "pair",
+				title: "Pair thermometer",
+				handler: (id, context) => this.pairThermometer(id, context),
+			});
+		}
+		return device;
+	}
+
+	private async editGateway(
+		context: ActionContext,
+		previous?: RemoteServer,
+	): Promise<boolean> {
+		const profile =
+			previous &&
+			getAndroidPairingProfiles(this.adapter.config).get(
+				previous.gatewayId,
+			);
+		const form = await context.showForm(GATEWAY_FORM, {
+			title: previous ? "Edit remote gateway" : "Add remote gateway",
+			data: {
+				endpoint: previous ? formatRemoteServer(previous) : "",
+				android: profile !== undefined,
+				fingerprint: profile?.fingerprint ?? "",
+				token: "",
+			},
+		});
+		if (!form) {
+			return false;
+		}
+		const server =
+			typeof form.endpoint === "string"
+				? parseServer(form.endpoint.trim())
+				: undefined;
+		if (!server) {
+			await context.showMessage(
+				"Enter a valid scanner address as host or host:port.",
+			);
+			return false;
+		}
+		let nextProfile: AndroidPairingProfile | undefined;
+		if (form.android === true) {
+			const fingerprint =
+				typeof form.fingerprint === "string"
+					? form.fingerprint.trim().replace(/:/g, "").toLowerCase()
+					: "";
+			const token =
+				form.token ||
+				(fingerprint === profile?.fingerprint
+					? profile.token
+					: undefined);
+			nextProfile = parseAndroidPairingProfile(
+				server.gatewayId,
+				fingerprint,
+				token,
+			);
+			if (!nextProfile) {
+				await context.showMessage(
+					"Enter the certificate fingerprint and owner token shown by the Android app.",
+				);
+				return false;
+			}
+		}
+		return this.saveGateway(
+			context,
+			previous?.gatewayId,
+			server,
+			nextProfile,
+		);
+	}
+
+	private async removeGateway(
+		context: ActionContext,
+		server: RemoteServer,
+	): Promise<boolean> {
+		if (
+			!(await context.showConfirmation(
+				`Remove remote gateway ${formatRemoteServer(server)}? Saving restarts the BLE adapter.`,
+			))
+		) {
+			return false;
+		}
+		return this.saveGateway(context, server.gatewayId);
+	}
+
+	private async saveGateway(
+		context: ActionContext,
+		previousId?: string,
+		server?: RemoteServer,
+		profile?: AndroidPairingProfile,
+	): Promise<boolean> {
+		const config = this.adapter.config;
+		const { servers, invalid } = parseServerList(config.remoteServers);
+		const remaining = servers.filter(
+			({ gatewayId }) => gatewayId !== previousId,
+		);
+		if (previousId && remaining.length === servers.length) {
+			await context.showMessage(
+				"This remote gateway has already been removed.",
+			);
+			return false;
+		}
+		if (
+			server &&
+			remaining.some(({ gatewayId }) => gatewayId === server.gatewayId)
+		) {
+			await context.showMessage(
+				"This remote scanner is already configured.",
+			);
+			return false;
+		}
+		if (this.saving) {
+			await context.showMessage(
+				"Gateway settings are already being saved. Try again shortly.",
+			);
+			return false;
+		}
+		if (server) {
+			remaining.push(server);
+		}
+		const profiles = getAndroidPairingProfiles(config, false);
+		if (previousId) {
+			profiles.delete(previousId);
+		}
+		if (profile) {
+			profiles.set(profile.gatewayId, profile);
+		}
+		const changes = {
+			remoteServers: [
+				...remaining.map(formatRemoteServer),
+				...invalid,
+			].join("\n"),
+			androidPairingProfiles: JSON.stringify([...profiles.values()]),
+			...(previousId &&
+				previousId === config.androidPairingGateway && {
+					androidPairingGateway: profile?.gatewayId ?? "",
+					androidPairingFingerprint: "",
+					androidPairingToken: "",
+				}),
+		};
+		this.saving = true;
+		try {
+			await this.adapter.updateConfig(changes);
+			Object.assign(config, changes);
+			return true;
+		} catch {
+			await context.showMessage(
+				"Could not save the remote gateway settings.",
+			);
+			return false;
+		} finally {
+			this.saving = false;
+		}
+	}
+
+	private async pairThermometer(
+		gatewayId: string,
+		context: ActionContext,
+	): Promise<{ refresh: DeviceRefresh }> {
+		const form = await context.showForm(PAIRING_FORM, {
+			title: "Pair thermometer",
+		});
+		if (!form) {
+			return { refresh: "none" };
+		}
+		const progress = await context.openProgress("Pairing thermometer", {
+			indeterminate: true,
+		});
+		let status: string;
+		try {
+			status = describeAndroidPairing(
+				await this.pair({
+					gatewayId,
+					address: form.address,
+					pin: form.pin,
+				}),
+			);
+		} catch (error) {
+			status = errorMessage(error);
+		} finally {
+			await progress.close();
+		}
+		await context.showMessage(status);
+		return { refresh: "none" };
+	}
+}

@@ -14,6 +14,8 @@ declare global {
 			 * commas, semicolons, spaces or line breaks. Missing in old configurations.
 			 */
 			remoteServers?: string;
+			/** Encrypted JSON array of pairing credentials keyed by remote gateway ID. */
+			androidPairingProfiles?: string;
 			androidPairingGateway?: string;
 			androidPairingFingerprint?: string;
 			androidPairingToken?: string;

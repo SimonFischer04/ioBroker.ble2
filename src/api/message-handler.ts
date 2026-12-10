@@ -13,8 +13,8 @@ import { getHciOptions, parseHciPorts } from "../lib/hci-ports";
 import type { PluginHost } from "../lib/plugin-host";
 import {
 	androidPairingOptions,
-	pairAndroidDevice,
-	type AndroidPairingResult,
+	describeAndroidPairing,
+	type createAndroidPairing,
 } from "../transports/android-pairing";
 import type { RemoteGatewayTransport } from "../transports/remote-gateway";
 
@@ -41,6 +41,8 @@ export interface MessageHandlerContext {
 	connections: ConnectionManager;
 	/** Answers the commands of the plugins, e.g. of a manufacturer */
 	plugins: PluginHost;
+	/** Sends the PIN through the selected Android gateway. */
+	androidPairing: ReturnType<typeof createAndroidPairing>;
 }
 
 /**
@@ -95,7 +97,7 @@ export function createMessageHandler(
 					)
 					.then(async () => {
 						const reply = await toResponse(() =>
-							pairAndroidDevice(adapter.config, obj.message),
+							ctx.androidPairing(obj.message),
 						);
 						const status = reply.error
 							? reply.error.message
@@ -236,23 +238,4 @@ export function createMessageHandler(
 				return;
 		}
 	};
-}
-
-function describeAndroidPairing({
-	state,
-	pinDelivery,
-	pairingVariant,
-}: AndroidPairingResult): string {
-	if (state === "bonded" || state === "already_bonded") {
-		return state === "already_bonded"
-			? "Thermometer already paired."
-			: "Thermometer paired.";
-	}
-	if (
-		pinDelivery === "system_dialog" ||
-		pinDelivery === "platform_rejected"
-	) {
-		return "Android requires the PIN in its system pairing dialog.";
-	}
-	return `Pairing ended with ${state} (PIN ${pinDelivery}, variant ${pairingVariant ?? "unknown"}).`;
 }

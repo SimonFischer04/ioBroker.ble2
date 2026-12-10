@@ -82,6 +82,9 @@
 		"connectionType": "local",
 		"dataSource": "push",
 		"messagebox": true,
+		"supportedMessages": {
+			"deviceManager": true
+		},
 		"compact": false,
 		"adminUI": {
 			"config": "json"
@@ -106,13 +109,24 @@
 			]
 		}
 	},
-	"encryptedNative": ["xiaomiBindkeys", "bthomeBindkeys", "androidPairingToken"],
-	"protectedNative": ["xiaomiBindkeys", "bthomeBindkeys", "androidPairingToken"],
+	"encryptedNative": [
+		"xiaomiBindkeys",
+		"bthomeBindkeys",
+		"androidPairingToken",
+		"androidPairingProfiles"
+	],
+	"protectedNative": [
+		"xiaomiBindkeys",
+		"bthomeBindkeys",
+		"androidPairingToken",
+		"androidPairingProfiles"
+	],
 	"native": {
 		"services": "",
 		"androidPairingGateway": "",
 		"androidPairingFingerprint": "",
 		"androidPairingToken": "",
+		"androidPairingProfiles": "[]",
 		"hciDevice": 0,
 		"scanIntervalMinutes": 0,
 		"scanWindowSeconds": 10,

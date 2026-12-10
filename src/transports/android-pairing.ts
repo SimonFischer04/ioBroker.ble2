@@ -2,6 +2,11 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { connect } from "node:tls";
 import { normalizeAddress } from "../lib/advertisement";
 import { GatewayError } from "../lib/gateway-error";
+import {
+	getAndroidPairingProfiles,
+	type AndroidPairingProfile,
+	type AndroidPairingSettings,
+} from "./android-pairing-settings";
 import { parseServerList } from "./server-list";
 
 const PAIRING_PORT = 8735;
@@ -26,14 +31,6 @@ const PIN_DELIVERIES = [
 	"not_requested",
 ];
 
-type PairingSettings = Pick<
-	ioBroker.AdapterConfig,
-	| "remoteServers"
-	| "androidPairingGateway"
-	| "androidPairingFingerprint"
-	| "androidPairingToken"
->;
-
 /** Diagnostic result of the Android bonding attempt. */
 export interface AndroidPairingResult {
 	/** The canonical MAC address of the thermometer. */
@@ -52,7 +49,7 @@ export interface AndroidPairingResult {
  * @param config The adapter's scanner settings.
  */
 export function androidPairingOptions(
-	config: PairingSettings,
+	config: AndroidPairingSettings,
 ): { label: string; value: string }[] {
 	return parseServerList(config.remoteServers).servers.map(
 		({ gatewayId }) => ({
@@ -67,15 +64,18 @@ export function androidPairingOptions(
  *
  * @param config The adapter's scanner and pairing settings.
  * @param input The address and PIN from the pairing request.
+ * @param active Gateways with another pairing attempt in progress.
  */
 export async function pairAndroidDevice(
-	config: PairingSettings,
+	config: AndroidPairingSettings,
 	input: unknown,
+	active = new Set<string>(),
 ): Promise<AndroidPairingResult> {
-	const { address: rawAddress, pin } = (input ?? {}) as Record<
-		string,
-		unknown
-	>;
+	const {
+		address: rawAddress,
+		pin,
+		gatewayId,
+	} = (input ?? {}) as Record<string, unknown>;
 	const address = normalizeAddress(rawAddress);
 	if (address == null || typeof pin !== "string" || !/^[0-9]{6}$/.test(pin)) {
 		throw new GatewayError(
@@ -83,37 +83,98 @@ export async function pairAndroidDevice(
 			"Enter a Bluetooth address and a six-digit PIN.",
 		);
 	}
+	const profile = selectAndroidPairingProfile(config, gatewayId);
 	const server = parseServerList(config.remoteServers).servers.find(
-		({ gatewayId }) => gatewayId === config.androidPairingGateway,
+		({ gatewayId }) => gatewayId === profile?.gatewayId,
 	);
-	const fingerprint =
-		typeof config.androidPairingFingerprint === "string"
-			? config.androidPairingFingerprint.replace(/:/g, "").trim()
-			: "";
-	const token = config.androidPairingToken;
-	if (
-		server == null ||
-		!/^[0-9a-f]{64}$/i.test(fingerprint) ||
-		typeof token !== "string" ||
-		!/^[0-9a-f]{64}$/.test(token)
-	) {
+	if (!profile || !server) {
 		throw new GatewayError(
 			"NO_GATEWAY",
 			"Save the Android gateway, certificate fingerprint, and owner token first.",
 		);
 	}
-	const response = await exchange(
-		server.host,
-		Buffer.from(fingerprint, "hex"),
-		{
-			protocol: PROTOCOL,
-			command: "pair",
-			address,
-			token,
-			pin,
-		},
-	);
-	return parseResponse(address, response);
+	if (active.has(server.gatewayId)) {
+		throw new GatewayError(
+			"NO_FREE_SLOT",
+			"Pairing is already in progress on this Android gateway.",
+		);
+	}
+	active.add(server.gatewayId);
+	try {
+		const response = await exchange(
+			server.host,
+			Buffer.from(profile.fingerprint, "hex"),
+			{
+				protocol: PROTOCOL,
+				command: "pair",
+				address,
+				token: profile.token,
+				pin,
+			},
+		);
+		return parseResponse(address, response);
+	} finally {
+		active.delete(server.gatewayId);
+	}
+}
+
+function selectAndroidPairingProfile(
+	config: AndroidPairingSettings,
+	gatewayId: unknown,
+): AndroidPairingProfile | undefined {
+	const profiles = getAndroidPairingProfiles(config);
+	if (gatewayId !== undefined) {
+		return typeof gatewayId === "string"
+			? profiles.get(gatewayId)
+			: undefined;
+	}
+	if (
+		config.androidPairingGateway &&
+		profiles.has(config.androidPairingGateway)
+	) {
+		return profiles.get(config.androidPairingGateway);
+	}
+	if (profiles.size > 1) {
+		throw new GatewayError(
+			"NO_GATEWAY",
+			"Select the Android gateway to pair through.",
+		);
+	}
+	return profiles.values().next().value;
+}
+
+/**
+ * Creates a pairing function shared by Admin and Device Manager.
+ *
+ * @param config The settings of the running adapter.
+ */
+export function createAndroidPairing(
+	config: AndroidPairingSettings,
+): (input: unknown) => Promise<AndroidPairingResult> {
+	const active = new Set<string>();
+	return (input: unknown): Promise<AndroidPairingResult> =>
+		pairAndroidDevice(config, input, active);
+}
+
+/**
+ * Turns the Android result into a status for the user.
+ *
+ * @param result The pairing response from Android.
+ */
+export function describeAndroidPairing(result: AndroidPairingResult): string {
+	const { state, pinDelivery, pairingVariant } = result;
+	if (state === "bonded" || state === "already_bonded") {
+		return state === "already_bonded"
+			? "Thermometer already paired."
+			: "Thermometer paired.";
+	}
+	if (
+		pinDelivery === "system_dialog" ||
+		pinDelivery === "platform_rejected"
+	) {
+		return "Android requires the PIN in its system pairing dialog.";
+	}
+	return `Pairing ended with ${state} (PIN ${pinDelivery}, variant ${pairingVariant ?? "unknown"}).`;
 }
 
 function exchange(

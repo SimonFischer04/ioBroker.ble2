@@ -1,4 +1,5 @@
 import * as utils from "@iobroker/adapter-core";
+import { GatewayDeviceManager } from "./api/gateway-device-manager";
 import { CORE_COMMANDS, createMessageHandler } from "./api/message-handler";
 import { ConnectionManager } from "./connections/connection-manager";
 import { DeviceRegistry } from "./devices/device-registry";
@@ -14,6 +15,7 @@ import { PluginHost } from "./lib/plugin-host";
 import plugins from "./plugins";
 import { AdvertisementProcessor } from "./scanner/advertisement-processor";
 import { fixServiceName, matchesServiceFilter } from "./scanner/service-filter";
+import { createAndroidPairing } from "./transports/android-pairing";
 import { NobleLocalTransport } from "./transports/noble-local";
 import { NobleRemoteTransport } from "./transports/noble-remote";
 import { RemoteGatewayTransport } from "./transports/remote-gateway";
@@ -256,6 +258,8 @@ const adapter = utils.adapter({
 		// The active parts of the plugins, started once the transports run
 		pluginHost = new PluginHost(adapter.log);
 
+		const androidPairing = createAndroidPairing(adapter.config);
+		new GatewayDeviceManager(adapter, gateways, androidPairing);
 		handleMessage = createMessageHandler({
 			adapter,
 			gateways,
@@ -263,6 +267,7 @@ const adapter = utils.adapter({
 			remoteGateway,
 			connections,
 			plugins: pluginHost,
+			androidPairing,
 		});
 
 		// And start scanning: with the Bluetooth adapter of this host and with the remote scan
@@ -381,7 +386,9 @@ const adapter = utils.adapter({
 	// eslint-disable-next-line @typescript-eslint/require-await
 	message: async (obj) => {
 		if (handleMessage) {
-			handleMessage(obj);
+			if (!obj?.command.startsWith("dm:")) {
+				handleMessage(obj);
+			}
 		} else if (obj?.callback) {
 			// The adapter is still starting
 			adapter.sendTo(

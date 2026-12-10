@@ -18,12 +18,16 @@ const settings = {
 	androidPairingToken: token,
 };
 
-function fixture(reply: object) {
+function fixture(reply: object, certificates: Record<string, Buffer> = {}) {
 	const connections: { host?: string; port?: number }[] = [];
 	const requests: unknown[] = [];
 	class TestSocket extends EventEmitter {
+		constructor(private readonly peer: Buffer) {
+			super();
+		}
+
 		getPeerCertificate() {
-			return { raw: certificate };
+			return { raw: this.peer };
 		}
 
 		write(line: string) {
@@ -46,7 +50,9 @@ function fixture(reply: object) {
 			"node:tls": {
 				connect: ({ host, port }: ConnectionOptions) => {
 					connections.push({ host, port });
-					const socket = new TestSocket();
+					const socket = new TestSocket(
+						certificates[host ?? ""] ?? certificate,
+					);
 					queueMicrotask(() => socket.emit("secureConnect"));
 					return socket;
 				},
@@ -137,5 +143,91 @@ describe("Android gateway pairing", () => {
 		expect(
 			await pairAndroidDevice(settings, { address, pin }),
 		).to.deep.equal(status);
+	});
+
+	it("routes concurrent requests using the selected gateway's certificate and token", async () => {
+		const otherCertificate = Buffer.from("second demo gateway certificate");
+		const otherToken = "c".repeat(64);
+		const otherGateway = "server:other.local:8734";
+		const status = {
+			address,
+			state: "bonded",
+			pinDelivery: "submitted",
+			pairingVariant: 0,
+		};
+		const { createAndroidPairing, connections, requests } = fixture(
+			{ ok: true, ...status },
+			{ "other.local": otherCertificate },
+		);
+		const pair = createAndroidPairing({
+			...settings,
+			androidPairingProfiles: JSON.stringify([
+				{
+					gatewayId: otherGateway,
+					fingerprint: createHash("sha256")
+						.update(otherCertificate)
+						.digest("hex"),
+					token: otherToken,
+				},
+			]),
+		});
+		const phone = pair({
+			gatewayId: settings.androidPairingGateway,
+			address,
+			pin,
+		});
+		const retry = pair({
+			gatewayId: settings.androidPairingGateway,
+			address,
+			pin,
+		});
+		const other = pair({ gatewayId: otherGateway, address, pin });
+		await expect(retry).to.be.rejectedWith(
+			"Pairing is already in progress on this Android gateway.",
+		);
+		expect(await Promise.all([phone, other])).to.deep.equal([
+			status,
+			status,
+		]);
+		expect(connections).to.deep.equal([
+			{ host: "phone.local", port: 8735 },
+			{ host: "other.local", port: 8735 },
+		]);
+		expect(requests).to.deep.equal(
+			[token, otherToken].map((ownerToken) => ({
+				protocol: "ble-proxy-pairing/1",
+				command: "pair",
+				address,
+				token: ownerToken,
+				pin,
+			})),
+		);
+	});
+
+	it("requires an explicit selection when several managed gateways have credentials", async () => {
+		const { pairAndroidDevice, connections } = fixture({});
+		const config = {
+			remoteServers: settings.remoteServers,
+			androidPairingProfiles: JSON.stringify(
+				["phone", "other"].map((host) => ({
+					gatewayId: `server:${host}.local:8734`,
+					fingerprint: settings.androidPairingFingerprint,
+					token,
+				})),
+			),
+		};
+		await expect(
+			pairAndroidDevice(config, { address, pin }),
+		).to.be.rejectedWith("Select the Android gateway to pair through.");
+		await expect(
+			pairAndroidDevice(config, {
+				gatewayId: "server:stale.local:8734",
+				address,
+				pin,
+			}),
+		).to.be.rejectedWith(
+			"Save the Android gateway, certificate fingerprint, and owner token first.",
+		);
+		expect(connections).to.deep.equal([]);
 	});
 });
