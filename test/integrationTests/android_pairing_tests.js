@@ -77,10 +77,11 @@ exports.runTests = function (suite) {
 					fingerprint: "a".repeat(64),
 				},
 				{
-					endpoint: "127.0.0.1:21871",
+					endpoint: "127.0.0.2:8734",
 					android: true,
 					token: "2".repeat(64),
 					fingerprint: "b".repeat(64),
+					fromApp: true,
 				},
 				{ endpoint: "127.0.0.1:21872", android: false },
 			];
@@ -101,9 +102,21 @@ exports.runTests = function (suite) {
 				});
 				expect(form.type).to.equal("form");
 				expect(form.form.title).to.equal("Add remote gateway");
+				expect(form.form.schema.items.androidSetup.type).to.equal(
+					"password",
+				);
 				const reply = await send("actionProgress", {
 					origin: form.origin,
-					data: entry,
+					data: entry.fromApp
+						? {
+								androidSetup: JSON.stringify({
+									format: "ble-proxy-setup/1",
+									scanner: entry.endpoint,
+									fingerprint: entry.fingerprint,
+									token: entry.token,
+								}),
+							}
+						: entry,
 				});
 				expect(reply).to.include({ type: "result" });
 				expect(reply.result).to.deep.equal({ refresh: true });
@@ -143,6 +156,7 @@ exports.runTests = function (suite) {
 				actionId: "settings",
 			});
 			expect(form.form.data).to.deep.equal({
+				androidSetup: "",
 				endpoint: entries[0].endpoint,
 				android: true,
 				fingerprint: entries[0].fingerprint,
@@ -164,6 +178,42 @@ exports.runTests = function (suite) {
 			).to.deep.equal(
 				list.add.map(({ id }) => id).filter((id) => id !== first),
 			);
+		});
+
+		it("rejects incomplete setup text and the Android pairing port", async function () {
+			this.timeout(10000);
+			const send = (command, message) =>
+				sendToAdapter(harness, `dm:${command}`, message);
+			await send("instanceInfo", {});
+			for (const { data, message } of [
+				{
+					data: { androidSetup: '{"format":"ble-proxy-setup/1"}' },
+					message:
+						"Copy the gateway setup in the Android app and paste the complete value.",
+				},
+				{
+					data: { endpoint: "192.168.1.42:8735", android: true },
+					message:
+						"Use the Remote scanner address on port 8734. The adapter uses port 8735 separately for secure pairing.",
+				},
+			]) {
+				const choose = await send("instanceAction", {
+					actionId: "addDevice",
+				});
+				const form = await send("actionProgress", {
+					origin: choose.origin,
+					data: { deviceType: "remote" },
+				});
+				const error = await send("actionProgress", {
+					origin: form.origin,
+					data,
+				});
+				expect(error).to.include({ type: "message", message });
+				const result = await send("actionProgress", {
+					origin: error.origin,
+				});
+				expect(result.result).to.deep.equal({ refresh: false });
+			}
 		});
 	});
 };

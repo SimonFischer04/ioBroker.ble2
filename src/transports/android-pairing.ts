@@ -3,13 +3,13 @@ import { connect } from "node:tls";
 import { normalizeAddress } from "../lib/advertisement";
 import { GatewayError } from "../lib/gateway-error";
 import {
+	ANDROID_PAIRING_PORT,
 	getAndroidPairingProfiles,
 	type AndroidPairingProfile,
 	type AndroidPairingSettings,
 } from "./android-pairing-settings";
 import { parseServerList } from "./server-list";
 
-const PAIRING_PORT = 8735;
 const PROTOCOL = "ble-proxy-pairing/1";
 const TIMEOUT_MS = 55_000;
 const RESPONSE_LIMIT = 4096;
@@ -185,7 +185,7 @@ function exchange(
 	return new Promise((resolve, reject) => {
 		const socket = connect({
 			host,
-			port: PAIRING_PORT,
+			port: ANDROID_PAIRING_PORT,
 			minVersion: "TLSv1.2",
 			// The demo's self-signed certificate is checked before any data is sent.
 			rejectUnauthorized: false,

@@ -1,4 +1,8 @@
-import { parseServerList } from "./server-list";
+import { parseServer, parseServerList, type RemoteServer } from "./server-list";
+
+export const ANDROID_PAIRING_PORT = 8735;
+const SETUP_FORMAT = "ble-proxy-setup/1";
+export const ANDROID_SETUP_MAX_LENGTH = 1024;
 
 /** Configuration used for looking up Android pairing credentials. */
 export type AndroidPairingSettings = Pick<
@@ -39,6 +43,40 @@ export function parseAndroidPairingProfile(
 	const secret = token.trim();
 	if (/^[0-9a-f]{64}$/.test(normalized) && /^[0-9a-f]{64}$/.test(secret)) {
 		return { gatewayId, fingerprint: normalized, token: secret };
+	}
+}
+
+/**
+ * Reads the scanner address and pairing credentials copied from the Android app.
+ *
+ * @param setup The pasted setup text.
+ */
+export function parseAndroidPairingSetup(
+	setup: string,
+): { server: RemoteServer; profile: AndroidPairingProfile } | undefined {
+	if (setup.length > ANDROID_SETUP_MAX_LENGTH) {
+		return;
+	}
+	let data;
+	try {
+		data = JSON.parse(setup);
+	} catch {
+		return;
+	}
+	if (data?.format !== SETUP_FORMAT || typeof data.scanner !== "string") {
+		return;
+	}
+	const server = parseServer(data.scanner.trim());
+	if (!server) {
+		return;
+	}
+	const profile = parseAndroidPairingProfile(
+		server.gatewayId,
+		data.fingerprint,
+		data.token,
+	);
+	if (profile) {
+		return { server, profile };
 	}
 }
 

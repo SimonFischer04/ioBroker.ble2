@@ -85,7 +85,9 @@ In the `ble2` instance settings, the **Devices** tab embeds Device Manager. Sele
 
 Use the switch on the **Local Bluetooth adapter** card to enable or disable host scanning. Each `ble2` instance can select one HCI adapter, listed by name and bus type, for example `hci0 (USB)`. Enter the HCI index manually if the adapter list is unavailable. An existing host card stays visible while disabled.
 
-For each phone running the [Android BLE proxy demo app](https://github.com/SimonFischer04/iobroker-ble-proxy-demoapp), enable **Android PIN pairing** in its gateway settings and copy that phone's TLS certificate fingerprint and owner token. From that gateway's card, choose **Pair thermometer** and enter its Bluetooth MAC address and six-digit PIN. The selected phone needs to have seen the thermometer during the last five minutes. Saving gateway settings restarts the BLE adapter.
+For each phone running the Android BLE proxy demo app, tap **Copy setup for ble2** and paste the result into **Android gateway setup** when adding or editing a remote gateway. To set it up manually, use the **Remote scanner** address on port 8734, enable **Android PIN pairing**, and enter the phone's TLS certificate fingerprint and owner token. The adapter uses secure pairing port 8735 automatically. Saving gateway settings restarts the BLE adapter. [Android BLE proxy demo app](https://github.com/SimonFischer04/iobroker-ble-proxy-demoapp)
+
+From the Android gateway's card, choose **Pair thermometer** and enter its Bluetooth MAC address and six-digit PIN. The selected phone needs to have seen the thermometer during the last five minutes.
 
 The PIN travels over a certificate-pinned TLS connection on port 8735. The adapter keeps the PIN out of its saved configuration and states. Android may ask you to enter it in a system dialog, depending on the pairing mode.
 
@@ -407,6 +409,7 @@ No `NPM_TOKEN` secret is needed. The deploy job has `id-token: write` for npm au
 * **BREAKING:** Require js-controller 7.2.2 or newer; update adapter-core and release tools, repository metadata, and Dependabot configuration.
 -->
 ### __WORK IN PROGRESS__
+* Import the Android scanner address and pairing credentials together from the demo app.
 * **BREAKING:** Require admin 7.8.20 or newer for the embedded Device Manager.
 * Manage host Bluetooth and multiple remote scanners together in the **Devices** tab. Android gateway cards can pair thermometers using their own credentials.
 * Read Mi Flora battery levels through a connecting gateway.

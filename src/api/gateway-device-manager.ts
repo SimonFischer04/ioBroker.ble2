@@ -20,11 +20,15 @@ import {
 	type createAndroidPairing,
 } from "../transports/android-pairing";
 import {
+	ANDROID_PAIRING_PORT,
+	ANDROID_SETUP_MAX_LENGTH,
 	getAndroidPairingProfiles,
 	parseAndroidPairingProfile,
+	parseAndroidPairingSetup,
 	type AndroidPairingProfile,
 } from "../transports/android-pairing-settings";
 import {
+	DEFAULT_SERVER_PORT,
 	formatRemoteServer,
 	parseServer,
 	parseServerList,
@@ -49,22 +53,33 @@ const DEVICE_TYPE_FORM: JsonFormSchema = {
 const GATEWAY_FORM: JsonFormSchema = {
 	type: "panel",
 	items: {
+		androidSetup: {
+			type: "password",
+			label: "Android gateway setup",
+			help: "Paste the setup copied from the Android app to enter all three values and enable PIN pairing.",
+			maxLength: ANDROID_SETUP_MAX_LENGTH,
+		},
 		endpoint: {
 			type: "text",
 			label: "Remote scanner address",
-			help: "Enter a host or host:port. Saving restarts the BLE adapter.",
+			help: `Enter a host or host:port (default ${DEFAULT_SERVER_PORT}). For Android, use the Remote scanner address. The secure pairing port ${ANDROID_PAIRING_PORT} is used automatically. Saving restarts the BLE adapter.`,
+			disabled: "!!data.androidSetup",
 		},
-		android: { type: "checkbox", label: "Enable Android PIN pairing" },
+		android: {
+			type: "checkbox",
+			label: "Enable Android PIN pairing",
+			disabled: "!!data.androidSetup",
+		},
 		fingerprint: {
 			type: "text",
 			label: "TLS certificate fingerprint",
-			hidden: "!data.android",
+			hidden: "!data.android || !!data.androidSetup",
 		},
 		token: {
 			type: "password",
 			label: "Android owner token",
 			help: "Leave blank to keep the token for the current certificate.",
-			hidden: "!data.android",
+			hidden: "!data.android || !!data.androidSetup",
 		},
 	},
 };
@@ -288,6 +303,7 @@ export class GatewayDeviceManager extends DeviceManagement {
 		const form = await context.showForm(GATEWAY_FORM, {
 			title: previous ? "Edit remote gateway" : "Add remote gateway",
 			data: {
+				androidSetup: "",
 				endpoint: previous ? formatRemoteServer(previous) : "",
 				android: profile !== undefined,
 				fingerprint: profile?.fingerprint ?? "",
@@ -297,18 +313,39 @@ export class GatewayDeviceManager extends DeviceManagement {
 		if (!form) {
 			return false;
 		}
+		const setup =
+			typeof form.androidSetup === "string"
+				? form.androidSetup.trim()
+				: "";
+		const imported = setup ? parseAndroidPairingSetup(setup) : undefined;
+		if (setup && !imported) {
+			await context.showMessage(
+				"Copy the gateway setup in the Android app and paste the complete value.",
+			);
+			return false;
+		}
 		const server =
-			typeof form.endpoint === "string"
+			imported?.server ??
+			(typeof form.endpoint === "string"
 				? parseServer(form.endpoint.trim())
-				: undefined;
+				: undefined);
 		if (!server) {
 			await context.showMessage(
 				"Enter a valid scanner address as host or host:port.",
 			);
 			return false;
 		}
-		let nextProfile: AndroidPairingProfile | undefined;
-		if (form.android === true) {
+		if (
+			(imported || form.android === true) &&
+			server.port === ANDROID_PAIRING_PORT
+		) {
+			await context.showMessage(
+				`Use the Remote scanner address on port ${DEFAULT_SERVER_PORT}. The adapter uses port ${ANDROID_PAIRING_PORT} separately for secure pairing.`,
+			);
+			return false;
+		}
+		let nextProfile = imported?.profile;
+		if (!nextProfile && form.android === true) {
 			const fingerprint =
 				typeof form.fingerprint === "string"
 					? form.fingerprint.trim().replace(/:/g, "").toLowerCase()
