@@ -12,6 +12,10 @@ import {
 import type { GatewayRegistry } from "../gateways/gateway-registry";
 import { errorMessage } from "../lib/gateway-error";
 import {
+	persistGatewaySettings,
+	type GatewaySettings,
+} from "../lib/gateway-settings";
+import {
 	describeAndroidPairing,
 	type createAndroidPairing,
 } from "../transports/android-pairing";
@@ -27,6 +31,20 @@ import {
 	type RemoteServer,
 } from "../transports/server-list";
 import { editHostBluetooth } from "./host-bluetooth-settings";
+
+const DEVICE_TYPE_FORM: JsonFormSchema = {
+	type: "panel",
+	items: {
+		deviceType: {
+			type: "select",
+			label: "Device type",
+			options: [
+				{ value: "local", label: "Host Bluetooth adapter" },
+				{ value: "remote", label: "Remote gateway" },
+			],
+		},
+	},
+};
 
 const GATEWAY_FORM: JsonFormSchema = {
 	type: "panel",
@@ -88,11 +106,11 @@ export class GatewayDeviceManager extends DeviceManagement {
 			apiVersion: "v3",
 			actions: [
 				{
-					id: "addGateway",
+					id: "addDevice",
 					icon: "add",
-					title: "Add remote gateway",
+					title: "Add device",
 					handler: async (context) => ({
-						refresh: await this.editGateway(context),
+						refresh: await this.addDevice(context),
 					}),
 				},
 			],
@@ -105,8 +123,13 @@ export class GatewayDeviceManager extends DeviceManagement {
 		const discovered = this.gateways
 			.list()
 			.filter(({ type }) => type === "remote");
-		context.setTotalDevices(1 + servers.length + discovered.length);
-		context.addDevice(this.hostDevice());
+		const hasHost = this.adapter.config.localScanner !== null;
+		context.setTotalDevices(
+			Number(hasHost) + servers.length + discovered.length,
+		);
+		if (hasHost) {
+			context.addDevice(this.hostDevice());
+		}
 		for (const server of servers) {
 			context.addDevice(
 				this.scannerDevice(server, profiles.has(server.gatewayId)),
@@ -153,16 +176,21 @@ export class GatewayDeviceManager extends DeviceManagement {
 					id: "settings",
 					icon: "settings",
 					description: "Configure host Bluetooth",
-					handler: async (_, context) => {
-						const changes = await editHostBluetooth(
-							context,
-							this.adapter.config,
-						);
-						const saved =
-							changes &&
-							(await this.saveSettings(context, changes));
-						return { refresh: saved ? "all" : "none" };
-					},
+					handler: async (_, context) => ({
+						refresh: (await this.editHost(context))
+							? "all"
+							: "none",
+					}),
+				},
+				{
+					id: "remove",
+					icon: "delete",
+					description: "Remove host Bluetooth adapter",
+					handler: async (_, context) => ({
+						refresh: (await this.removeHost(context))
+							? "all"
+							: "none",
+					}),
 				},
 			],
 		};
@@ -214,6 +242,38 @@ export class GatewayDeviceManager extends DeviceManagement {
 			});
 		}
 		return device;
+	}
+
+	private async addDevice(context: ActionContext): Promise<boolean> {
+		const form = await context.showForm(DEVICE_TYPE_FORM, {
+			title: "Add device",
+			data: { deviceType: "local" },
+			ignoreApplyDisabled: true,
+		});
+		switch (form?.deviceType) {
+			case "local":
+				return this.editHost(context);
+			case "remote":
+				return this.editGateway(context);
+			default:
+				return false;
+		}
+	}
+
+	private async editHost(context: ActionContext): Promise<boolean> {
+		const changes = await editHostBluetooth(context, this.adapter.config);
+		return changes ? this.saveSettings(context, changes) : false;
+	}
+
+	private async removeHost(context: ActionContext): Promise<boolean> {
+		if (
+			!(await context.showConfirmation(
+				"Remove the host Bluetooth adapter? Saving restarts the BLE adapter.",
+			))
+		) {
+			return false;
+		}
+		return this.saveSettings(context, { localScanner: null });
 	}
 
 	private async editGateway(
@@ -346,7 +406,7 @@ export class GatewayDeviceManager extends DeviceManagement {
 
 	private async saveSettings(
 		context: ActionContext,
-		changes: Partial<ioBroker.AdapterConfig>,
+		changes: Partial<GatewaySettings>,
 	): Promise<boolean> {
 		if (this.saving) {
 			await context.showMessage(
@@ -355,16 +415,26 @@ export class GatewayDeviceManager extends DeviceManagement {
 			return false;
 		}
 		this.saving = true;
+		let persisted = false;
 		try {
-			await this.adapter.updateConfig(changes);
-			Object.assign(this.adapter.config, changes);
+			await persistGatewaySettings(this.adapter, changes);
+			persisted = true;
+			// js-controller restarts the instance when its configuration changes.
+			await this.adapter.updateConfig({
+				gatewaySettingsChangedAt: Date.now(),
+			});
 			return true;
 		} catch {
-			await context.showMessage("Could not save the gateway settings.");
-			return false;
+			// Release the save lock before waiting for the dialog to close.
 		} finally {
 			this.saving = false;
 		}
+		await context.showMessage(
+			persisted
+				? "Gateway settings were saved, but the BLE adapter could not be restarted."
+				: "Could not save the gateway settings.",
+		);
+		return persisted;
 	}
 
 	private async pairThermometer(

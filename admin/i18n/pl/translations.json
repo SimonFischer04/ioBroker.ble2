@@ -58,6 +58,7 @@
     "When disabled, only advertisements from remote scan servers and other adapters are handled. No Bluetooth hardware is needed then.": "Po wyłączeniu przetwarzane są tylko pakiety ze zdalnych serwerów skanowania i innych adapterów. Sprzęt Bluetooth nie jest wtedy potrzebny.",
     "pvvx thermometers (MAC addresses):": "Termometry pvvx (adresy MAC):",
     "Settings": "Parametry",
+    "Devices": "Urządzenia",
     "Bluetooth device map": "Mapa urządzeń Bluetooth",
     "Recorded BLE devices": "Zarejestrowane urządzenia BLE",
     "BLE scanner": "Skaner BLE",

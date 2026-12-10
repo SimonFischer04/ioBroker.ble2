@@ -37,9 +37,10 @@ declare global {
 			rssiTimeoutSeconds?: number;
 			/**
 			 * Whether the Bluetooth adapter of this host is used. When disabled, the adapter only
-			 * handles advertisements other adapters deliver. Missing in old configurations = true.
+			 * handles advertisements from remote scanners and other adapters. Null marks a removed
+			 * host scanner. Missing in old configurations = true.
 			 */
-			localScanner?: boolean;
+			localScanner?: boolean | null;
 			/** After how many seconds without advertisements an external gateway is offline */
 			gatewayTimeout?: number;
 			// Settings of the plugins are declared in their folders (src/plugins/*/config.d.ts)

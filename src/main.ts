@@ -6,6 +6,7 @@ import { DeviceRegistry } from "./devices/device-registry";
 import { GatewayRegistry } from "./gateways/gateway-registry";
 import type { PeripheralInfo } from "./lib/advertisement";
 import { DevicePresence } from "./lib/device-presence";
+import { restoreGatewaySettings } from "./lib/gateway-settings";
 import { Global as _ } from "./lib/global";
 import { parseHciIndex } from "./lib/hci-ports";
 import { extendState } from "./lib/iobroker-objects";
@@ -78,6 +79,7 @@ const adapter = utils.adapter({
 				);
 			}
 		}
+		await restoreGatewaySettings(adapter);
 
 		// Plugins laden
 		_.adapter.log.info(
@@ -272,7 +274,9 @@ const adapter = utils.adapter({
 
 		// And start scanning: with the Bluetooth adapter of this host and with the remote scan
 		// servers, all at the same time
-		const useLocalScanner = adapter.config.localScanner !== false;
+		const useLocalScanner =
+			adapter.config.localScanner !== false &&
+			adapter.config.localScanner !== null;
 		const { servers, invalid } = parseServerList(
 			adapter.config.remoteServers,
 		);

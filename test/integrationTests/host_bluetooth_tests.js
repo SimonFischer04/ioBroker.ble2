@@ -48,6 +48,7 @@ exports.runTests = function (suite) {
 			const submit = (form, data) =>
 				send("actionProgress", { origin: form.origin, data });
 
+			expect((await send("instanceInfo", {})).apiVersion).to.equal("v3");
 			expect(await loadHost()).to.include({ enabled: false });
 			const initial = await edit();
 			expect(initial.form.data).to.deep.equal({
@@ -101,10 +102,6 @@ exports.runTests = function (suite) {
 			expect((await submit(await edit(), settings)).result).to.deep.equal(
 				{ refresh: "all" },
 			);
-			expect((await harness.getAdapterConfig()).native).to.include({
-				...settings,
-				hciDevice: 7,
-			});
 			expect(await loadHost()).to.include({ enabled: true });
 
 			const toggled = await send("deviceAction", {
@@ -112,13 +109,41 @@ exports.runTests = function (suite) {
 				actionId: "enable/disable",
 			});
 			expect(toggled.result).to.deep.equal({ refresh: "all" });
-			expect((await harness.getAdapterConfig()).native).to.include({
+			expect(await loadHost()).to.include({ enabled: false });
+			const disabled = await edit();
+			expect(disabled.form.data).to.deep.equal({
 				...settings,
 				localScanner: false,
 				hciDevice: 7,
-				remoteServers: REMOTE_SCANNER,
 			});
-			expect(await loadHost()).to.include({ enabled: false });
+			await submit(disabled, undefined);
+
+			const remove = await send("deviceAction", {
+				deviceId: "local",
+				actionId: "remove",
+			});
+			expect(remove.type).to.equal("confirm");
+			const removed = await send("actionProgress", {
+				origin: remove.origin,
+				confirm: true,
+			});
+			expect(removed.result).to.deep.equal({ refresh: "all" });
+			expect(
+				(await send("loadDevices", {})).add.map(({ id }) => id),
+			).to.deep.equal([`server:${REMOTE_SCANNER}`]);
+
+			const choose = await send("instanceAction", {
+				actionId: "addDevice",
+			});
+			expect(choose.type).to.equal("form");
+			const host = await submit(choose, { deviceType: "local" });
+			expect(host.form.title).to.equal("Host Bluetooth");
+			expect(host.form.ignoreApplyDisabled).to.equal(true);
+			expect(host.form.data).to.deep.equal({ ...settings, hciDevice: 7 });
+			expect((await submit(host, host.form.data)).result).to.deep.equal({
+				refresh: true,
+			});
+			expect(await loadHost()).to.include({ enabled: true });
 		});
 	});
 };

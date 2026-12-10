@@ -65,9 +65,9 @@ exports.runTests = function (suite) {
 				sendToAdapter(harness, `dm:${command}`, message);
 			const instance = await send("instanceInfo", {});
 			expect(instance.apiVersion).to.equal("v3");
-			expect(instance.actions.map(({ id }) => id)).to.deep.equal([
-				"addGateway",
-			]);
+			expect(
+				instance.actions.map(({ id, title }) => [id, title]),
+			).to.deep.equal([["addDevice", "Add device"]]);
 
 			const entries = [
 				{
@@ -85,10 +85,22 @@ exports.runTests = function (suite) {
 				{ endpoint: "127.0.0.1:21872", android: false },
 			];
 			for (const entry of entries) {
-				const form = await send("instanceAction", {
-					actionId: "addGateway",
+				const choose = await send("instanceAction", {
+					actionId: "addDevice",
+				});
+				expect(choose.type).to.equal("form");
+				expect(
+					choose.form.schema.items.deviceType.options,
+				).to.deep.equal([
+					{ value: "local", label: "Host Bluetooth adapter" },
+					{ value: "remote", label: "Remote gateway" },
+				]);
+				const form = await send("actionProgress", {
+					origin: choose.origin,
+					data: { deviceType: "remote" },
 				});
 				expect(form.type).to.equal("form");
+				expect(form.form.title).to.equal("Add remote gateway");
 				const reply = await send("actionProgress", {
 					origin: form.origin,
 					data: entry,
@@ -115,16 +127,15 @@ exports.runTests = function (suite) {
 			const obj = await harness.objects.getObjectAsync(
 				"system.adapter.ble2.0",
 			);
-			expect(obj.native.remoteServers).to.equal(
-				entries.map(({ endpoint }) => endpoint).join("\n"),
+			expect(obj.native.remoteServers).to.equal("");
+			const settings = await harness.objects.getObjectAsync(
+				"ble2.0.options.gatewaySettings",
 			);
-			expect(obj.native.androidPairingProfiles).to.be.a("string");
-			expect(obj.native.androidPairingProfiles).not.to.include(
-				entries[0].token,
-			);
-			expect(obj.native.androidPairingProfiles).not.to.include(
-				entries[1].token,
-			);
+			expect(settings.native.settings).to.be.a("string");
+			for (const { token } of entries.filter((entry) => entry.android)) {
+				expect(settings.native.settings).not.to.include(token);
+				expect(obj.native.androidPairingProfiles).not.to.include(token);
+			}
 
 			const first = scanners[0].id;
 			const form = await send("deviceAction", {

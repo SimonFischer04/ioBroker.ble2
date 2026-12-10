@@ -40,6 +40,7 @@
     "Gateway timeout [s]:": "Gateway timeout [s]:",
     "Mark a gateway offline after this many seconds without advertisements.": "Mark a gateway offline after this many seconds without advertisements.",
     "Settings": "Settings",
+    "Devices": "Devices",
     "Bluetooth device map": "Bluetooth device map",
     "Recorded BLE devices": "Recorded BLE devices",
     "BLE scanner": "BLE scanner",

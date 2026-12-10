@@ -58,6 +58,7 @@
     "When disabled, only advertisements from remote scan servers and other adapters are handled. No Bluetooth hardware is needed then.": "Indien uitgeschakeld, worden alleen advertenties van externe scanservers en andere adapters verwerkt. Er is dan geen Bluetooth-hardware nodig.",
     "pvvx thermometers (MAC addresses):": "pvvx-thermometers (MAC-adressen):",
     "Settings": "Instellingen",
+    "Devices": "Apparaten",
     "Bluetooth device map": "Bluetooth-apparaatkaart",
     "Recorded BLE devices": "Geregistreerde BLE-apparaten",
     "BLE scanner": "BLE-scanner",

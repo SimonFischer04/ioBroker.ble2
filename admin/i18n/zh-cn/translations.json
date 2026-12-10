@@ -58,6 +58,7 @@
     "When disabled, only advertisements from remote scan servers and other adapters are handled. No Bluetooth hardware is needed then.": "禁用后，仅处理来自远程扫描服务器和其他适配器的广播数据，此时不需要蓝牙硬件。",
     "pvvx thermometers (MAC addresses):": "pvvx 温度计（MAC 地址）：",
     "Settings": "设置",
+    "Devices": "设备",
     "Bluetooth device map": "蓝牙设备拓扑图",
     "Recorded BLE devices": "已记录的 BLE 设备",
     "BLE scanner": "BLE 扫描器",

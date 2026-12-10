@@ -66,6 +66,7 @@ export async function editHostBluetooth(
 	};
 	const form = await context.showForm(schema, {
 		title: "Host Bluetooth",
+		ignoreApplyDisabled: config.localScanner === null,
 		data: {
 			localScanner: config.localScanner !== false,
 			hciDevice,

@@ -40,6 +40,7 @@
     "Gateway timeout [s]:": "Gateway-Zeitüberschreitung [s]:",
     "Mark a gateway offline after this many seconds without advertisements.": "Gateway nach dieser Anzahl Sekunden ohne Werbepakete als offline markieren.",
     "Settings": "Einstellungen",
+    "Devices": "Geräte",
     "Bluetooth device map": "Bluetooth-Karte",
     "Recorded BLE devices": "Erfasste BLE-Geräte",
     "BLE scanner": "BLE-Scanner",
