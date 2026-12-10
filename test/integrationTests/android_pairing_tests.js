@@ -97,9 +97,10 @@ exports.runTests = function (suite) {
 				expect(reply.result).to.deep.equal({ refresh: true });
 			}
 			const list = await send("loadDevices", {});
-			expect(list.total).to.equal(3);
+			expect(list.total).to.equal(4);
+			const scanners = list.add.filter(({ id }) => id !== "local");
 			expect(
-				list.add.map(({ id, actions }) => [
+				scanners.map(({ id, actions }) => [
 					id,
 					actions.map((action) => action.id),
 				]),
@@ -125,7 +126,7 @@ exports.runTests = function (suite) {
 				entries[1].token,
 			);
 
-			const first = list.add[0].id;
+			const first = scanners[0].id;
 			const form = await send("deviceAction", {
 				deviceId: first,
 				actionId: "settings",
@@ -149,7 +150,9 @@ exports.runTests = function (suite) {
 			expect(reply.result).to.deep.equal({ refresh: "all" });
 			expect(
 				(await send("loadDevices", {})).add.map(({ id }) => id),
-			).to.deep.equal(list.add.slice(1).map(({ id }) => id));
+			).to.deep.equal(
+				list.add.map(({ id }) => id).filter((id) => id !== first),
+			);
 		});
 	});
 };

@@ -1,4 +1,3 @@
-import { execFile } from "node:child_process";
 import type { ConnectionManager } from "../connections/connection-manager";
 import type { DeviceRegistry } from "../devices/device-registry";
 import type { GatewayRegistry } from "../gateways/gateway-registry";
@@ -9,7 +8,7 @@ import {
 	type GattReadResult,
 } from "../lib/gateway-protocol";
 import { parseGattRequest } from "../lib/gatt-request";
-import { getHciOptions, parseHciPorts } from "../lib/hci-ports";
+import { detectHciPorts, getHciOptions } from "../lib/hci-ports";
 import type { PluginHost } from "../lib/plugin-host";
 import {
 	androidPairingOptions,
@@ -119,24 +118,22 @@ export function createMessageHandler(
 				return;
 
 			case "getHCIOptions":
-			case "getHCIPorts":
+			case "getHCIPorts": {
 				if (!obj.callback) {
 					return;
 				}
-				execFile("hciconfig", { timeout: 3000 }, (error, stdout) => {
-					const wantsOptions = obj.command === "getHCIOptions";
-					if (error != null) {
-						respond(wantsOptions ? [] : { error });
-						return;
-					}
-					const ports = parseHciPorts(stdout);
-					respond(
-						wantsOptions
-							? getHciOptions(ports, adapter.config.hciDevice)
-							: { error: null, result: ports },
-					);
-				});
+				const wantsOptions = obj.command === "getHCIOptions";
+				void detectHciPorts().then(
+					(ports) =>
+						respond(
+							wantsOptions
+								? getHciOptions(ports, adapter.config.hciDevice)
+								: { error: null, result: ports },
+						),
+					(error) => respond(wantsOptions ? [] : { error }),
+				);
 				return;
+			}
 
 			case GatewayCommands.advertisements: {
 				respond(

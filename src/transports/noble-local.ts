@@ -2,6 +2,7 @@ import { fork, type ChildProcess } from "node:child_process";
 import * as path from "node:path";
 import { performance } from "node:perf_hooks";
 import type { GatewayDescription } from "../gateways/gateway-registry";
+import { isScanTimingValid, MAX_SCAN_INTERVAL } from "../lib/scan-cycle";
 import {
 	ScanExitCodes,
 	getMessageReviver,
@@ -81,16 +82,16 @@ export class NobleLocalTransport implements Transport {
 		}
 		const interval = adapter.config.scanIntervalMinutes ?? 0;
 		const duration = adapter.config.scanWindowSeconds ?? 10;
-		if (Number.isInteger(interval) && interval > 0 && interval <= 1440) {
-			if (
-				Number.isInteger(duration) &&
-				duration > 0 &&
-				duration <= 3600 &&
-				duration < interval * 60
-			) {
+		const intervalSeconds = interval * 60;
+		if (
+			Number.isInteger(interval) &&
+			interval > 0 &&
+			intervalSeconds <= MAX_SCAN_INTERVAL
+		) {
+			if (isScanTimingValid(intervalSeconds, duration)) {
 				args.push(
 					"--scanInterval",
-					String(interval * 60),
+					String(intervalSeconds),
 					"--scanDuration",
 					String(duration),
 				);

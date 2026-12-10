@@ -13,6 +13,7 @@ const switchbot_tests = require("./switchbot_tests");
 const cycling_power_tests = require("./cycling_power_tests");
 const igrill_discovery_tests = require("./igrill_discovery_tests");
 const hub_mode_tests = require("./hub_mode_tests");
+const host_bluetooth_tests = require("./host_bluetooth_tests");
 const kettle_pro_tests = require("./kettle_pro_tests");
 const local_manufacturer_scan_tests = require("./local_manufacturer_scan_tests");
 const mi_flora_battery_tests = require("./mi_flora_battery_tests");
@@ -40,6 +41,7 @@ const android_pairing_tests = require("./android_pairing_tests");
 exports.runTests = function (suite) {
 	// The adapter without Bluetooth hardware and without the Bluetooth driver in use
 	hub_mode_tests.runTests(suite);
+	host_bluetooth_tests.runTests(suite);
 
 	// Real packets of the supported devices, delivered by a gateway
 	gateway_advertisement_tests.runTests(suite);

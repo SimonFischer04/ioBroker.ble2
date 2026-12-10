@@ -84,6 +84,8 @@ Up to version 0.14 there was a single server (setting "Use remote server"), whic
 
 Open the `ble2` instance in an Admin that supports Device Manager API v3. Click **Add remote gateway** to add a TCP scanner by address. Existing TCP scanners appear in the same list and can be edited or removed there. Gateways supplied by other adapters appear once they have sent a message to `ble2`. Configure those gateways in the adapter that supplies them.
 
+Use the switch on the **Local Bluetooth adapter** card to enable or disable host scanning. Its settings let you select the HCI adapter and set the scan interval and duration. The card is available even when host scanning is off or no hardware is detected. If the adapter list is unavailable, enter the HCI index manually.
+
 For each phone running the [Android BLE proxy demo app](https://github.com/SimonFischer04/iobroker-ble-proxy-demoapp), enable **Android PIN pairing** in its gateway settings and copy that phone's TLS certificate fingerprint and owner token. From that gateway's card, choose **Pair thermometer** and enter its Bluetooth MAC address and six-digit PIN. The selected phone needs to have seen the thermometer during the last five minutes. Saving gateway settings restarts the BLE adapter.
 
 The PIN travels over a certificate-pinned TLS connection on port 8735. The adapter keeps the PIN out of its saved configuration and states. Android may ask you to enter it in a system dialog, depending on the pairing mode. The **Android BLE proxy** tab in the instance settings also supports pairing through a single selected scanner.
@@ -406,6 +408,7 @@ No `NPM_TOKEN` secret is needed. The deploy job has `id-token: write` for npm au
 * **BREAKING:** Require js-controller 7.2.2 or newer; update adapter-core and release tools, repository metadata, and Dependabot configuration.
 -->
 ### __WORK IN PROGRESS__
+* Configure host Bluetooth and scan timing from the local adapter card in Device Manager.
 * Manage remote scanners in Device Manager and pair through multiple Android gateways with separate credentials.
 * Start PIN pairing via the Android BLE proxy directly from the instance settings.
 * Read Mi Flora battery levels through a connecting gateway.

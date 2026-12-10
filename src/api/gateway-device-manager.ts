@@ -1,5 +1,6 @@
 import type { AdapterInstance } from "@iobroker/adapter-core";
 import {
+	ACTIONS,
 	DeviceManagement,
 	type ActionContext,
 	type DeviceInfo,
@@ -25,6 +26,7 @@ import {
 	parseServerList,
 	type RemoteServer,
 } from "../transports/server-list";
+import { editHostBluetooth } from "./host-bluetooth-settings";
 
 const GATEWAY_FORM: JsonFormSchema = {
 	type: "panel",
@@ -57,7 +59,7 @@ const PAIRING_FORM: JsonFormSchema = {
 	},
 };
 
-/** Lists the adapter's gateways and manages its TCP scanners. */
+/** Lists the adapter's gateways and manages its local and TCP scanners. */
 export class GatewayDeviceManager extends DeviceManagement {
 	private saving = false;
 
@@ -102,8 +104,9 @@ export class GatewayDeviceManager extends DeviceManagement {
 		const { servers } = parseServerList(this.adapter.config.remoteServers);
 		const discovered = this.gateways
 			.list()
-			.filter(({ type }) => type !== "server");
-		context.setTotalDevices(servers.length + discovered.length);
+			.filter(({ type }) => type === "remote");
+		context.setTotalDevices(1 + servers.length + discovered.length);
+		context.addDevice(this.hostDevice());
 		for (const server of servers) {
 			context.addDevice(
 				this.scannerDevice(server, profiles.has(server.gatewayId)),
@@ -112,10 +115,7 @@ export class GatewayDeviceManager extends DeviceManagement {
 		for (const gateway of discovered) {
 			context.addDevice({
 				id: gateway.id,
-				name:
-					gateway.type === "local"
-						? "Local Bluetooth adapter"
-						: gateway.id,
+				name: gateway.id,
 				status: {
 					connection: gateway.connected
 						? "connected"
@@ -123,6 +123,49 @@ export class GatewayDeviceManager extends DeviceManagement {
 				},
 			});
 		}
+	}
+
+	private hostDevice(): DeviceInfo<string> {
+		const enabled = this.adapter.config.localScanner !== false;
+		return {
+			id: "local",
+			name: "Local Bluetooth adapter",
+			enabled,
+			status: {
+				connection:
+					enabled && this.gateways.get("local")?.connected
+						? "connected"
+						: "disconnected",
+			},
+			actions: [
+				{
+					id: ACTIONS.ENABLE_DISABLE,
+					handler: async (_, context) => ({
+						refresh: (await this.saveSettings(context, {
+							localScanner:
+								this.adapter.config.localScanner === false,
+						}))
+							? "all"
+							: "none",
+					}),
+				},
+				{
+					id: "settings",
+					icon: "settings",
+					description: "Configure host Bluetooth",
+					handler: async (_, context) => {
+						const changes = await editHostBluetooth(
+							context,
+							this.adapter.config,
+						);
+						const saved =
+							changes &&
+							(await this.saveSettings(context, changes));
+						return { refresh: saved ? "all" : "none" };
+					},
+				},
+			],
+		};
 	}
 
 	private scannerDevice(
@@ -275,12 +318,6 @@ export class GatewayDeviceManager extends DeviceManagement {
 			);
 			return false;
 		}
-		if (this.saving) {
-			await context.showMessage(
-				"Gateway settings are already being saved. Try again shortly.",
-			);
-			return false;
-		}
 		if (server) {
 			remaining.push(server);
 		}
@@ -304,15 +341,26 @@ export class GatewayDeviceManager extends DeviceManagement {
 					androidPairingToken: "",
 				}),
 		};
+		return this.saveSettings(context, changes);
+	}
+
+	private async saveSettings(
+		context: ActionContext,
+		changes: Partial<ioBroker.AdapterConfig>,
+	): Promise<boolean> {
+		if (this.saving) {
+			await context.showMessage(
+				"Gateway settings are already being saved. Try again shortly.",
+			);
+			return false;
+		}
 		this.saving = true;
 		try {
 			await this.adapter.updateConfig(changes);
-			Object.assign(config, changes);
+			Object.assign(this.adapter.config, changes);
 			return true;
 		} catch {
-			await context.showMessage(
-				"Could not save the remote gateway settings.",
-			);
+			await context.showMessage("Could not save the gateway settings.");
 			return false;
 		} finally {
 			this.saving = false;
