@@ -6,10 +6,11 @@ import {
 	type DeviceInfo,
 	type DeviceLoadContext,
 	type DeviceRefresh,
+	type DeviceStatus,
 	type InstanceDetails,
 	type JsonFormSchema,
 } from "@iobroker/dm-utils";
-import type { GatewayRegistry } from "../gateways/gateway-registry";
+import { toObjectId, type GatewayRegistry } from "../gateways/gateway-registry";
 import { errorMessage } from "../lib/gateway-error";
 import {
 	persistGatewaySettings,
@@ -154,13 +155,18 @@ export class GatewayDeviceManager extends DeviceManagement {
 			context.addDevice({
 				id: gateway.id,
 				name: gateway.id,
-				status: {
-					connection: gateway.connected
-						? "connected"
-						: "disconnected",
-				},
+				status: this.connectionStatus(gateway.id),
 			});
 		}
+	}
+
+	private connectionStatus(gatewayId: string): DeviceStatus {
+		return {
+			connection: {
+				stateId: `${this.adapter.namespace}.gateways.${toObjectId(gatewayId)}.connected`,
+				mapping: { true: "connected", false: "disconnected" },
+			},
+		};
 	}
 
 	private hostDevice(): DeviceInfo<string> {
@@ -169,12 +175,7 @@ export class GatewayDeviceManager extends DeviceManagement {
 			id: "local",
 			name: "Local Bluetooth adapter",
 			enabled,
-			status: {
-				connection:
-					enabled && this.gateways.get("local")?.connected
-						? "connected"
-						: "disconnected",
-			},
+			status: enabled ? this.connectionStatus("local") : "disconnected",
 			actions: [
 				{
 					id: ACTIONS.ENABLE_DISABLE,
@@ -220,11 +221,7 @@ export class GatewayDeviceManager extends DeviceManagement {
 			id: gatewayId,
 			name: formatRemoteServer(server),
 			model: android ? "Android BLE proxy" : "Remote BLE scanner",
-			status: {
-				connection: this.gateways.get(gatewayId)?.connected
-					? "connected"
-					: "disconnected",
-			},
+			status: this.connectionStatus(gatewayId),
 			actions: [
 				{
 					id: "settings",

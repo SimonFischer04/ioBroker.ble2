@@ -174,6 +174,9 @@ export function describeAndroidPairing(result: AndroidPairingResult): string {
 	) {
 		return "Android requires the PIN in its system pairing dialog.";
 	}
+	if (state === "not_bonded" && pinDelivery === "not_requested") {
+		return "Android ended pairing before asking for a PIN. Check that the thermometer is in range and available for a Bluetooth connection.";
+	}
 	return `Pairing ended with ${state} (PIN ${pinDelivery}, variant ${pairingVariant ?? "unknown"}).`;
 }
 

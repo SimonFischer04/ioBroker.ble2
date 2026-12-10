@@ -194,6 +194,16 @@ exports.runTests = function (suite) {
 		it("takes a server offline when it stops, the others stay", async function () {
 			this.timeout(30000);
 
+			const { add } = await sendToAdapter(harness, "dm:loadDevices", {});
+			const card = add.find(({ id }) => id === gatewayId(keller));
+			const stateId = `${NAMESPACE}.${gatewayStates(keller)}.connected`;
+			expect(card.status.connection).to.deep.equal({
+				stateId,
+				mapping: { true: "connected", false: "disconnected" },
+			});
+			expect((await harness.states.getStateAsync(stateId)).val).to.equal(
+				true,
+			);
 			await keller.stop();
 
 			await waitForValue(

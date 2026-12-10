@@ -145,6 +145,20 @@ describe("Android gateway pairing", () => {
 		).to.deep.equal(status);
 	});
 
+	it("reports when Android ends pairing before it requests the PIN", async () => {
+		const { pairAndroidDevice, describeAndroidPairing } = fixture({
+			ok: false,
+			address,
+			state: "not_bonded",
+			pinDelivery: "not_requested",
+			pairingVariant: null,
+		});
+		const result = await pairAndroidDevice(settings, { address, pin });
+		expect(describeAndroidPairing(result)).to.equal(
+			"Android ended pairing before asking for a PIN. Check that the thermometer is in range and available for a Bluetooth connection.",
+		);
+	});
+
 	it("routes concurrent requests using the selected gateway's certificate and token", async () => {
 		const otherCertificate = Buffer.from("second demo gateway certificate");
 		const otherToken = "c".repeat(64);

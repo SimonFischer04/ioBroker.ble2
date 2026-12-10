@@ -409,6 +409,7 @@ No `NPM_TOKEN` secret is needed. The deploy job has `id-token: write` for npm au
 * **BREAKING:** Require js-controller 7.2.2 or newer; update adapter-core and release tools, repository metadata, and Dependabot configuration.
 -->
 ### __WORK IN PROGRESS__
+* Update scanner connection status live in Device Manager and explain pairing failures that occur before Android requests a PIN.
 * Import the Android scanner address and pairing credentials together from the demo app.
 * **BREAKING:** Require admin 7.8.20 or newer for the embedded Device Manager.
 * Manage host Bluetooth and multiple remote scanners together in the **Devices** tab. Android gateway cards can pair thermometers using their own credentials.
