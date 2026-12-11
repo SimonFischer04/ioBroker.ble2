@@ -97,7 +97,7 @@ function getSignalQuality(rssi: number | null): SignalQuality {
  * @param language The current Admin language.
  * @param address The device's Bluetooth address.
  */
-export function getDeviceName(
+function getDeviceName(
 	name: ioBroker.StringOrTranslated | undefined,
 	language: ioBroker.Languages,
 	address: string,

@@ -93,7 +93,7 @@ The PIN travels over a certificate-pinned TLS connection on port 8735. The adapt
 
 ### Devices and map
 
-The **Devices** tab lists saved devices and devices heard in the past ten minutes. The **Bluetooth device map** displays each bridge as its own node. A line to a recorded device represents a recent advertisement received by that bridge. Enable **Show RSSI labels** to see each bridge's signal strength.
+The **Devices** tab uses Device Manager to show saved BLE devices and devices heard in the past ten minutes. Open a card's details for the last sighting and readings from the bridges that received it. The **Bluetooth device map** displays each bridge as its own node. A line to a recorded device represents a recent advertisement received by that bridge. Enable **Show RSSI labels** to see each bridge's signal strength.
 
 ## Receiving advertisements from other adapters
 Other adapters can deliver the BLE advertisements they receive, e.g. from ESPHome Bluetooth proxies distributed in the house. They are handled exactly like the ones received by the local Bluetooth adapter: the same plugins, the same objects and states. The device ID is the MAC address in lowercase, no matter which receiver delivered the advertisement.
@@ -413,7 +413,7 @@ No `NPM_TOKEN` secret is needed. The deploy job has `id-token: write` for npm au
 * **BREAKING:** Require js-controller 7.2.2 or newer; update adapter-core and release tools, repository metadata, and Dependabot configuration.
 -->
 ### __WORK IN PROGRESS__
-* List scanners in **Bridges** and Bluetooth devices in **Devices**. Draw each bridge and its own receptions in the map.
+* Use Device Manager in **Bridges** and **Devices**, with each tab loading its own inventory. Draw each bridge and its own receptions in the map.
 * Use generic Bluetooth device names for Android pairing.
 * Update scanner connection status live in Device Manager and explain pairing failures that occur before Android requests a PIN.
 * Import the Android scanner address and pairing credentials together from the demo app.

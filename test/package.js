@@ -7,7 +7,7 @@ const adapterDir = path.join(__dirname, "..");
 tests.packageFiles(adapterDir);
 
 describe("Instance settings", () => {
-	it("embeds one Device Manager for local and remote scanners", () => {
+	it("embeds the Device Manager for bridges and Bluetooth devices", () => {
 		const managerTabs = Object.values(tabs).filter(({ items }) =>
 			Object.values(items).some(({ type }) => type === "deviceManager"),
 		);
@@ -17,8 +17,8 @@ describe("Instance settings", () => {
 		);
 		assert.equal(tabs._bleDevices.label, "Devices");
 		assert.equal(
-			tabs._bleDevices.items._bleDeviceList.name,
-			"Ble2AdminComponents/Components/BluetoothDeviceList",
+			tabs._bleDevices.items._bleDeviceManager.name,
+			"Ble2AdminComponents/Components/BluetoothDevices",
 		);
 		assert.equal(tabs._androidPairing, undefined);
 		for (const key of [

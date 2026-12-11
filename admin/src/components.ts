@@ -1,4 +1,4 @@
-import { BluetoothDeviceList } from "./BluetoothDeviceList";
+import { BluetoothDevices } from "./BluetoothDevices";
 import { BluetoothMap } from "./BluetoothMap";
 
-export default { BluetoothDeviceList, BluetoothMap };
+export default { BluetoothDevices, BluetoothMap };

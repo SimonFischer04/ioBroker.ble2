@@ -1,4 +1,5 @@
 import * as utils from "@iobroker/adapter-core";
+import { BluetoothDeviceManager } from "./api/bluetooth-device-manager";
 import { GatewayDeviceManager } from "./api/gateway-device-manager";
 import { CORE_COMMANDS, createMessageHandler } from "./api/message-handler";
 import { ConnectionManager } from "./connections/connection-manager";
@@ -262,6 +263,7 @@ const adapter = utils.adapter({
 
 		const androidPairing = createAndroidPairing(adapter.config);
 		new GatewayDeviceManager(adapter, gateways, androidPairing);
+		new BluetoothDeviceManager(adapter, devices, gateways);
 		handleMessage = createMessageHandler({
 			adapter,
 			gateways,

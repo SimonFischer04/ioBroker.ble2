@@ -497,9 +497,9 @@
             "type": "panel",
             "label": "Devices",
             "items": {
-                "_bleDeviceList": {
+                "_bleDeviceManager": {
                     "type": "custom",
-                    "name": "Ble2AdminComponents/Components/BluetoothDeviceList",
+                    "name": "Ble2AdminComponents/Components/BluetoothDevices",
                     "url": "build/customComponents.js",
                     "bundlerType": "module",
                     "guiApi": 2,
