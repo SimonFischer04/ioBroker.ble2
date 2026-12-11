@@ -178,7 +178,13 @@ export class GattSession {
 		const { handle, properties, descriptors } =
 			await this.findCharacteristic(service, characteristic);
 		this.ensureOpen();
-		await this.link.subscribe(handle, listener);
+		// The listener only gets notifications while the subscription stands: a failed CCCD write ends it
+		let active = true;
+		await this.link.subscribe(handle, (data) => {
+			if (active) {
+				listener(data);
+			}
+		});
 		const cccd = descriptors.find(({ uuid }) => uuid === CCCD_UUID);
 		const value =
 			properties & PROPERTY_NOTIFY
@@ -187,8 +193,13 @@ export class GattSession {
 					? CCCD_INDICATE
 					: undefined;
 		if (cccd && value) {
-			this.ensureOpen();
-			await this.link.writeDescriptor(cccd.handle, value);
+			try {
+				this.ensureOpen();
+				await this.link.writeDescriptor(cccd.handle, value);
+			} catch (e) {
+				active = false;
+				throw e;
+			}
 		}
 	}
 

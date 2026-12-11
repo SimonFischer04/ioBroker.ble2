@@ -80,6 +80,17 @@ class FakeGattGateway {
 		/** Descriptor writes as "<handle> <hex>" */
 		this.descriptorWrites = [];
 		/**
+		 * Characteristics whose CCCD is switched on, as "<gatewayId>|<address>|<handle>". A characteristic with a
+		 * CCCD only sends notifications when it is on, like a real device.
+		 */
+		this.cccdOn = new Set();
+		/** How long gatt:writeDescriptor takes */
+		this.descriptorDelayMs = 0;
+		/** Error code gatt:writeDescriptor answers with, undefined = it works */
+		this.failDescriptor = undefined;
+		/** Commands as "> <command>" when received and, for gatt:writeDescriptor, "< <command>" when answered */
+		this.timeline = [];
+		/**
 		 * Answers writes with notifications, see setWriteHandler()
 		 *
 		 */
@@ -124,18 +135,49 @@ class FakeGattGateway {
 			if (keyAddress !== address) {
 				continue;
 			}
-			this.open.delete(key);
-			for (const subscription of [...this.subscriptions]) {
-				if (subscription.startsWith(`${key}|`)) {
-					this.subscriptions.delete(subscription);
-				}
-			}
+			this.forget(key);
 			this.client.push(`system.adapter.${NAMESPACE}`, {
 				command: "gateway:connectionState",
 				message: { gatewayId, address, connected: false },
 				from: this.client.from,
 			});
 		}
+	}
+
+	/**
+	 * Forgets a connection with its subscriptions and switched on CCCDs
+	 *
+	 * @param {string} key - "<gatewayId>|<address>"
+	 */
+	forget(key) {
+		this.open.delete(key);
+		for (const set of [this.subscriptions, this.cccdOn]) {
+			for (const entry of [...set]) {
+				if (entry.startsWith(`${key}|`)) {
+					set.delete(entry);
+				}
+			}
+		}
+	}
+
+	/**
+	 * Whether a characteristic sends notifications: subscribed at the gateway and, if it has a CCCD, switched on
+	 *
+	 * @param {string} key - "<gatewayId>|<address>"
+	 * @param {number} handle - Handle of the characteristic
+	 * @returns {boolean} Whether notifications are delivered
+	 */
+	notifies(key, handle) {
+		const characteristic = SERVICES.flatMap((s) => s.characteristics).find(
+			(c) => c.handle === handle,
+		);
+		const hasCccd = characteristic?.descriptors.some((d) =>
+			d.uuid.startsWith("00002902-"),
+		);
+		return (
+			this.subscriptions.has(`${key}|${handle}`) &&
+			(!hasCccd || this.cccdOn.has(`${key}|${handle}`))
+		);
 	}
 
 	/**
@@ -165,10 +207,7 @@ class FakeGattGateway {
 			message.handle,
 			dataHex,
 		);
-		if (
-			notifications &&
-			this.subscriptions.has(`${key}|${message.handle}`)
-		) {
+		if (notifications && this.notifies(key, message.handle)) {
 			// After the answer to the write
 			setTimeout(() => {
 				for (const hex of notifications) {
@@ -195,6 +234,9 @@ class FakeGattGateway {
 		this.connectDelayMs = {};
 		this.silent.clear();
 		this.descriptorWrites.length = 0;
+		this.descriptorDelayMs = 0;
+		this.failDescriptor = undefined;
+		this.timeline.length = 0;
 	}
 
 	/**
@@ -224,6 +266,7 @@ class FakeGattGateway {
 			return undefined;
 		}
 		this.commands.push({ command, message });
+		this.timeline.push(`> ${command}`);
 		if (this.silent.has(command)) {
 			return undefined;
 		}
@@ -253,12 +296,7 @@ class FakeGattGateway {
 				return { error: null, result: { mtu: 23 } };
 			}
 			case "gatt:disconnect":
-				this.open.delete(key);
-				for (const subscription of [...this.subscriptions]) {
-					if (subscription.startsWith(`${key}|`)) {
-						this.subscriptions.delete(subscription);
-					}
-				}
+				this.forget(key);
 				return { error: null, result: {} };
 		}
 
@@ -306,11 +344,29 @@ class FakeGattGateway {
 			case "gatt:subscribe":
 				this.subscriptions.add(`${key}|${message.handle}`);
 				return { error: null, result: {} };
-			case "gatt:writeDescriptor":
-				this.descriptorWrites.push(
-					`${message.handle} ${Buffer.from(message.data, "base64").toString("hex")}`,
+			case "gatt:writeDescriptor": {
+				const hex = Buffer.from(message.data, "base64").toString("hex");
+				this.descriptorWrites.push(`${message.handle} ${hex}`);
+				if (this.descriptorDelayMs) {
+					await delay(this.descriptorDelayMs);
+				}
+				this.timeline.push(`< ${command}`);
+				if (this.failDescriptor) {
+					return FakeGattGateway.error(
+						this.failDescriptor,
+						`writing descriptor ${message.handle} failed`,
+					);
+				}
+				const characteristic = SERVICES.flatMap(
+					(s) => s.characteristics,
+				).find((c) =>
+					c.descriptors.some((d) => d.handle === message.handle),
 				);
+				if (characteristic && (hex === "0100" || hex === "0200")) {
+					this.cccdOn.add(`${key}|${characteristic.handle}`);
+				}
 				return { error: null, result: {} };
+			}
 			default:
 				return FakeGattGateway.error(
 					"INVALID_PAYLOAD",

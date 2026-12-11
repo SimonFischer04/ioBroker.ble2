@@ -122,6 +122,24 @@ describe("connections/gatt-session => GattSession", () => {
 		).to.deep.equal([]);
 	});
 
+	it("does not pass notifications on when switching the CCCD on failed", async () => {
+		const failing = new FakeLink(OG, DEVICE);
+		failing.writeDescriptor = () =>
+			Promise.reject(new GatewayError("GATT_ERROR", "refused"));
+		const received: string[] = [];
+		const error = await new GattSession(failing)
+			.subscribe("1f10", "1f1f", (data) =>
+				received.push(data.toString("hex")),
+			)
+			.then(
+				() => undefined,
+				(e: unknown) => e,
+			);
+		expect(error).to.be.instanceOf(GatewayError);
+		failing.notify(32, Buffer.from("55", "hex"));
+		expect(received).to.deep.equal([]);
+	});
+
 	it("rejects everything after close() and disconnects once", async () => {
 		await session.close();
 		await session.close();

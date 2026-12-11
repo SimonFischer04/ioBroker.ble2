@@ -234,7 +234,7 @@ Ein Gateway, das GATT-Verbindungen aufbauen kann, meldet das mit `gateway:announ
 **Die Befehle, Payloads, Fehlercodes und Timeouts stehen verbindlich in `docs/spec-phase-2-gatt.md`, Teil A.** Gegenüber früheren Fassungen dieses Plans gilt dort:
 
 - `gatt:subscribe` statt `gatt:setNotify`. Ausschalten gibt es nicht, das Abo endet mit der Verbindung. Den CCCD-Descriptor schreibt `ble` danach selbst mit `gatt:writeDescriptor` (anfangs machte das der Lieferant; verschoben, weil der Lieferant nur durchreichen soll).
-- Keine eigenen Befehle für Descriptors.
+- Descriptors: nur Schreiben, mit `gatt:writeDescriptor` (für den CCCD). Lesen von Descriptors gibt es nicht.
 - `gatt:writeSequence` kommt mit Phase 4, verbindlich in `docs/spec-phase-4-pvvx-ota.md`, Teil A. Gateways melden es als Feature (`features: ["writeSequence"]`) in `gateway:announce`.
 - `gateway:connectionState` meldet nur unverlangte Verbindungsenden. Das Ergebnis eines Verbindungsaufbaus ist die Antwort auf `gatt:connect`.
 - `gatt:connect` trägt den `epoch` von `ble`, damit der Lieferant einen Neustart von `ble` erkennt.

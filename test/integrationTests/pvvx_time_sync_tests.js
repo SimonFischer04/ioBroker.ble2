@@ -239,6 +239,39 @@ exports.runTests = function (suite) {
 			await expectSuccess();
 		});
 
+		it("waits for the confirmation of the CCCD before the first command", async function () {
+			this.timeout(60000);
+			gateway.descriptorDelayMs = 500;
+
+			await syncByButton();
+
+			await expectSuccess();
+			const answered = gateway.timeline.indexOf("< gatt:writeDescriptor");
+			const firstWrite = gateway.timeline.indexOf("> gatt:write");
+			expect(answered).to.be.at.least(0);
+			expect(firstWrite).to.be.greaterThan(answered);
+		});
+
+		it("reports a CCCD that cannot be switched on and sends no command", async function () {
+			this.timeout(60000);
+			gateway.failDescriptor = "GATT_ERROR";
+
+			await pressButton(harness);
+
+			await waitFor(
+				async () =>
+					String(
+						await getValue(harness, `${DEVICE}.pvvx.lastError`),
+					).startsWith("GATT_ERROR: "),
+				"the error",
+				30000,
+			);
+			expect(
+				gateway.commands.filter((c) => c.command === "gatt:write"),
+			).to.deep.equal([]);
+			expect(thermometer.writes).to.deep.equal([]);
+		});
+
 		it("reports a device that does not answer like a pvvx firmware", async function () {
 			this.timeout(60000);
 			thermometer.configResponse = "55ff";
