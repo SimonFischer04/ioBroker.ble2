@@ -171,6 +171,20 @@ export class RemoteGattLink implements GattLink {
 	}
 
 	/**
+	 * Sends gatt:writeDescriptor
+	 *
+	 * @param handle Handle of the descriptor
+	 * @param data The value to write
+	 */
+	public async writeDescriptor(handle: number, data: Buffer): Promise<void> {
+		await this.request(
+			GattCommands.writeDescriptor,
+			{ handle, data: data.toString("base64") },
+			GATT_TIMEOUTS_MS.write,
+		);
+	}
+
+	/**
 	 * Sends gatt:writeSequence. Only for gateways with the feature "writeSequence".
 	 *
 	 * @param handle Handle of the characteristic

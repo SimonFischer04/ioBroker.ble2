@@ -86,6 +86,18 @@ export class FakeLink implements GattLink {
 	}
 
 	/**
+	 * Records the write of a descriptor
+	 *
+	 * @param handle Handle of the descriptor
+	 * @param data The value
+	 */
+	public writeDescriptor(handle: number, data: Buffer): Promise<void> {
+		this.calls.push(`writeDescriptor ${handle} ${data.toString("hex")}`);
+		this.values.set(handle, data);
+		return Promise.resolve();
+	}
+
+	/**
 	 * Writes the values one after the other and reads the last one back if readAfter is set
 	 *
 	 * @param handle Handle of the characteristic
