@@ -40,6 +40,12 @@ Enter the addresses you want to add under **Bluetooth address allowlist for new 
 
 Enable **Suggest frequently seen Bluetooth devices** to see unrecorded devices in `info.suggestedDevices`. A candidate needs three sightings at least ten seconds apart within ten minutes. The list is refreshed every 15 seconds and shows the Bluetooth address, name and sighting count. Device creation still follows **Accept new devices**.
 
+### Presence tracking
+
+Open **Devices** in the instance settings and choose **Presence tracking** on a Bluetooth device card. Enable tracking and set the packet count and decay time for that device. The adapter creates a boolean `present` state once it records the device. Existing presence rules appear on their device cards automatically. Changes apply immediately. Turning tracking off sets the device's `present` state to false.
+
+Each processed advertisement adds a point to the score. The score loses one point for each elapsed share of the decay time. Presence becomes true at the configured packet count and returns to false when the score reaches zero. The defaults are three packets and 60 seconds for a full score to decay.
+
 ### Moving from ble to ble2
 
 Install `iobroker.ble2` and create a new `ble2` instance. Copy your settings from the old `ble` instance. If both instances use the same Bluetooth device or remote scanner, disable the old instance before starting the new one.
@@ -287,8 +293,6 @@ The admin interface is provided by ioBroker JSONConfig (`admin/jsonConfig.json`)
 
 Choose one or more entries from the **Active plugins** dropdown. Existing plugin settings are loaded automatically; the basic advertisement handler stays enabled even when no plugin is selected.
 
-Add a device's MAC address to **Presence tracking** to create a boolean `present` state for that recorded device. Each advertisement adds a point to a score. The score loses one point for each elapsed share of the decay time. Presence becomes true at the configured packet count and returns to false when the score reaches zero. The defaults are three packets and 60 seconds for a full score to decay.
-
 Run `npm run lint` to check the adapter, tests, and JavaScript helpers using the shared ioBroker ESLint configuration. Use `npm run lint -- --fix` to apply automatic fixes.
 
 The adapter supports extension via plugins, one per manufacturer or device family. A plugin defines which advertised services should be listened to and how to translate the data. Optionally it also has an active part that connects to the devices through a gateway, for example to set a clock, read values that are not advertised or send commands; like the decoder it only runs when the plugin is selected under **Active plugins**, and it does nothing until it is configured or its command is used. The core of the adapter stays plain Bluetooth Low Energy and knows no manufacturer. The plugin structure is defined in https://github.com/SimonFischer04/ioBroker.ble2/blob/master/src/plugins/plugin.ts and an example of a working plugin is defined here https://github.com/SimonFischer04/ioBroker.ble2/blob/master/src/plugins/_default.ts
@@ -413,6 +417,7 @@ No `NPM_TOKEN` secret is needed. The deploy job has `id-token: write` for npm au
 * **BREAKING:** Require js-controller 7.2.2 or newer; update adapter-core and release tools, repository metadata, and Dependabot configuration.
 -->
 ### __WORK IN PROGRESS__
+* Configure presence tracking on individual Bluetooth device cards in **Devices**. Existing rules carry over, and changes apply without restarting the adapter.
 * Use Device Manager in **Bridges** and **Devices**, with each tab loading its own inventory. Draw each bridge and its own receptions in the map.
 * Use generic Bluetooth device names for Android pairing.
 * Update scanner connection status live in Device Manager and explain pairing failures that occur before Android requests a PIN.

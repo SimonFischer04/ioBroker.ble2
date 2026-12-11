@@ -1,6 +1,7 @@
 import type { AdapterInstance } from "@iobroker/adapter-core";
 import {
 	DeviceManagement,
+	type ActionContext,
 	type DeviceDetails,
 	type DeviceInfo,
 	type DeviceLoadContext,
@@ -16,8 +17,52 @@ import {
 	DEVICE_MANAGER_PREFIX,
 	bluetoothDevicesCommand,
 } from "../lib/device-manager-commands";
+import {
+	isPresenceRule,
+	type DevicePresence,
+	type PresenceRule,
+} from "../lib/device-presence";
 
 type DeviceObject = ioBroker.DeviceObject;
+const presenceTitle = { en: "Presence tracking", de: "Anwesenheitserkennung" };
+const presenceForm: JsonFormSchema = {
+	type: "panel",
+	items: {
+		enabled: {
+			type: "checkbox",
+			label: presenceTitle,
+			help: {
+				en: "The presence state is created when the device is recorded.",
+				de: "Der Anwesenheitszustand wird angelegt, sobald das Gerät erfasst ist.",
+			},
+			xs: 12,
+		},
+		packets: {
+			type: "number",
+			label: {
+				en: "Packets to confirm presence",
+				de: "Pakete zur Anwesenheitserkennung",
+			},
+			min: 1,
+			max: 20,
+			step: 1,
+			disabled: "!data.enabled",
+			xs: 12,
+		},
+		absenceSeconds: {
+			type: "number",
+			label: {
+				en: "Full score decay time [s]",
+				de: "Abbauzeit bei vollem Punktestand [s]",
+			},
+			min: 1,
+			max: 86400,
+			step: 1,
+			disabled: "!data.enabled",
+			xs: 12,
+		},
+	},
+};
 
 /** Use the native Device Manager protocol for the Devices tab's separate inventory. */
 export class BluetoothDeviceManager extends DeviceManagement {
@@ -27,11 +72,13 @@ export class BluetoothDeviceManager extends DeviceManagement {
 	 * @param adapter The running BLE adapter.
 	 * @param registry Its recent Bluetooth receptions.
 	 * @param gateways The live gateway registry.
+	 * @param presence The per-device presence rules.
 	 */
 	public constructor(
 		adapter: AdapterInstance,
 		private readonly registry: DeviceRegistry,
 		private readonly gateways: GatewayRegistry,
+		private readonly presence: DevicePresence,
 	) {
 		super(scopedAdapter(adapter));
 	}
@@ -77,6 +124,11 @@ export class BluetoothDeviceManager extends DeviceManagement {
 				`Could not load stored Bluetooth devices: ${String(error)}`,
 			);
 		}
+		for (const address of this.presence.addresses()) {
+			if (!cards.has(address)) {
+				cards.set(address, this.card(address));
+			}
+		}
 		context.setTotalDevices(cards.size);
 		for (const card of cards.values()) {
 			context.addDevice(card);
@@ -95,13 +147,72 @@ export class BluetoothDeviceManager extends DeviceManagement {
 			name: object?.common.name ?? (name?.trim() || address),
 			model: object
 				? { en: "Recorded", de: "Erfasst" }
-				: { en: "Discovered", de: "Entdeckt" },
+				: rssi != null
+					? { en: "Discovered", de: "Entdeckt" }
+					: { en: "Configured", de: "Konfiguriert" },
 			connectionType: "bluetooth",
 			status: {
 				rssi: object ? { stateId: `${object._id}.rssi` } : rssi,
 			},
 			hasDetails: true,
+			actions: [
+				{
+					id: "presence",
+					icon: "settings",
+					description: presenceTitle,
+					handler: async (_, context) => ({
+						refresh: (await this.editPresence(address, context))
+							? "all"
+							: "none",
+					}),
+				},
+			],
 		};
+	}
+
+	private async editPresence(
+		address: string,
+		context: ActionContext,
+	): Promise<boolean> {
+		const current = this.presence.getRule(address);
+		const form = await context.showForm(presenceForm, {
+			title: presenceTitle,
+			data: {
+				enabled: current != null,
+				packets: current?.packets ?? 3,
+				absenceSeconds: current?.absenceSeconds ?? 60,
+			},
+		});
+		if (!form) {
+			return false;
+		}
+		let rule: PresenceRule | undefined;
+		if (form.enabled !== false) {
+			rule = {
+				packets: form.packets,
+				absenceSeconds: form.absenceSeconds,
+			};
+			if (form.enabled !== true || !isPresenceRule(rule)) {
+				await context.showMessage({
+					en: "Enter a whole number from 1 to 20 for packets and 1 to 86400 for seconds.",
+					de: "Gib ganze Zahlen von 1 bis 20 für Pakete und von 1 bis 86400 für Sekunden ein.",
+				});
+				return false;
+			}
+		}
+		try {
+			await this.presence.save(address, rule);
+			return true;
+		} catch (error) {
+			this.adapter.log.warn(
+				`Could not save presence settings for ${address}: ${String(error)}`,
+			);
+			await context.showMessage({
+				en: "Could not save the presence settings.",
+				de: "Die Anwesenheitseinstellungen konnten nicht gespeichert werden.",
+			});
+			return false;
+		}
 	}
 
 	protected override async getDeviceDetails(

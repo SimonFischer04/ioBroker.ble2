@@ -2,12 +2,15 @@
 
 const { expect } = require("chai");
 const {
+	allowNewDevices,
 	deliver,
+	getValue,
 	NAMESPACE,
 	PACKETS,
 	sendToAdapter,
 	startAdapter,
 	stopAdapter,
+	waitForValue,
 } = require("./helpers");
 
 /** @import { IntegrationTestHarness } from "@iobroker/testing" */
@@ -109,6 +112,94 @@ exports.runTests = function (suite) {
 			});
 			expect(settings.form.data.endpoint).to.equal(remote);
 			await send("dm:actionProgress", { origin: settings.origin });
+		});
+	});
+
+	suite("Per-device presence tracking in Device Manager", (getHarness) => {
+		let harness;
+		const legacy = "a4:c1:38:00:00:11";
+		const discovered = "a4:c1:38:00:00:22";
+		const send = (command, message = {}) =>
+			sendToAdapter(harness, `dm:devices:${command}`, message);
+		const openPresence = (deviceId) =>
+			send("deviceAction", { deviceId, actionId: "presence" });
+		const advertise = (address, data = PACKETS.bthomeThermometer) =>
+			deliver(harness, "radio", [{ address, data, rssi: -58 }]);
+
+		before(async function () {
+			this.timeout(60000);
+			harness = getHarness();
+			await startAdapter(harness, {
+				plugins: "bthome",
+				presenceDevices: [
+					{ address: "A4C138000011", packets: 1, absenceSeconds: 60 },
+				],
+			});
+		});
+
+		after(() => stopAdapter(harness));
+
+		it("edits legacy and newly discovered devices and applies changes while scanning", async function () {
+			this.timeout(30000);
+			const settingsId = `${NAMESPACE}.options.presenceSettings`;
+			const imported = await harness.objects.getObjectAsync(settingsId);
+			expect(imported.native.rules).to.deep.equal([
+				{ address: legacy, packets: 1, absenceSeconds: 60 },
+			]);
+			await advertise(discovered);
+			const cards = await send("loadDevices");
+			expect(cards.add.map(({ id }) => id)).to.have.members([
+				legacy,
+				discovered,
+			]);
+			const existing = await openPresence(legacy);
+			expect(existing.form.data).to.deep.equal({
+				enabled: true,
+				packets: 1,
+				absenceSeconds: 60,
+			});
+			const newRule = await openPresence(discovered);
+			expect(newRule.form.data).to.deep.equal({
+				enabled: false,
+				packets: 3,
+				absenceSeconds: 60,
+			});
+			const saved = await send("actionProgress", {
+				origin: newRule.origin,
+				data: { enabled: true, packets: 2, absenceSeconds: 4 },
+			});
+			expect(saved).to.include({ type: "result" });
+			expect(saved.result).to.deep.equal({ refresh: "all" });
+			expect(await getValue(harness, `${discovered}.present`)).to.be
+				.undefined;
+
+			await allowNewDevices(harness);
+			await advertise(discovered);
+			await waitForValue(harness, `${discovered}.present`, false);
+			await advertise(discovered, PACKETS.bthomeThermometerNext);
+			await waitForValue(harness, `${discovered}.present`, true);
+			await advertise(legacy);
+			await waitForValue(harness, `${legacy}.present`, true);
+			const disabled = await send("actionProgress", {
+				origin: existing.origin,
+				data: { enabled: false },
+			});
+			expect(disabled).to.include({ type: "result" });
+			expect(disabled.result).to.deep.equal({ refresh: "all" });
+			expect(await getValue(harness, `${legacy}.present`)).to.equal(
+				false,
+			);
+			await advertise(legacy, PACKETS.bthomeThermometerNext);
+			await waitForValue(harness, `${legacy}.temperature`, 25.5);
+			expect(await getValue(harness, `${legacy}.present`)).to.equal(
+				false,
+			);
+			await waitForValue(harness, `${discovered}.present`, false);
+
+			const settings = await harness.objects.getObjectAsync(settingsId);
+			expect(settings.native.rules).to.deep.equal([
+				{ address: discovered, packets: 2, absenceSeconds: 4 },
+			]);
 		});
 	});
 };

@@ -27,6 +27,7 @@ describe("Instance settings", () => {
 			"scanIntervalMinutes",
 			"scanWindowSeconds",
 			"remoteServers",
+			"presenceDevices",
 		]) {
 			assert.equal(tabs._settings.items[key], undefined);
 		}
