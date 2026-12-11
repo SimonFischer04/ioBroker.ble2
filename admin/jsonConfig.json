@@ -406,18 +406,6 @@
                     "md": 6,
                     "lg": 6,
                     "xl": 6
-                },
-                "pvvxFirmwareCheck": {
-                    "type": "checkbox",
-                    "label": "Check daily for new pvvx firmware",
-                    "help": "Once a day, the adapter looks up the newest firmware for the pvvx thermometers on GitHub (pvvx/ATC_MiThermometer) and shows it in pvvx.firmwareAvailable. Nothing is installed without pressing a button.",
-                    "default": true,
-                    "xs": 12,
-                    "sm": 6,
-                    "hidden": "!['atc'].some(p => (data._pluginSelection || []).includes(p))",
-                    "md": 6,
-                    "lg": 6,
-                    "xl": 6
                 }
             }
         },

@@ -28,6 +28,8 @@ describe("Instance settings", () => {
 			"scanWindowSeconds",
 			"remoteServers",
 			"presenceDevices",
+			"pvvxFirmwareUpdate",
+			"pvvxFirmwareCheck",
 		]) {
 			assert.equal(tabs._settings.items[key], undefined);
 		}
