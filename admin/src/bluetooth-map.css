@@ -217,3 +217,23 @@
 		margin-bottom: 0;
 	}
 }
+
+.ble-device-list {
+	overflow-x: auto;
+}
+
+.ble-device-list table {
+	width: 100%;
+	border-collapse: collapse;
+}
+
+.ble-device-list th,
+.ble-device-list td {
+	padding: 0.6rem 0.8rem;
+	text-align: start;
+	border-bottom: 1px solid rgba(127, 127, 127, 0.3);
+}
+
+.ble-device-list code {
+	white-space: nowrap;
+}

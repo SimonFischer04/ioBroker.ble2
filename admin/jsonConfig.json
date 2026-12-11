@@ -468,7 +468,7 @@
         },
         "_deviceManager": {
             "type": "panel",
-            "label": "Devices",
+            "label": "Bridges",
             "items": {
                 "_dm": {
                     "type": "deviceManager",
@@ -491,6 +491,23 @@
                 "width": "100%",
                 "height": "100%",
                 "overflow": "hidden"
+            }
+        },
+        "_bleDevices": {
+            "type": "panel",
+            "label": "Devices",
+            "items": {
+                "_bleDeviceList": {
+                    "type": "custom",
+                    "name": "Ble2AdminComponents/Components/BluetoothDeviceList",
+                    "url": "build/customComponents.js",
+                    "bundlerType": "module",
+                    "guiApi": 2,
+                    "doNotSave": true,
+                    "style": {
+                        "width": "100%"
+                    }
+                }
             }
         },
         "_bluetooth": {

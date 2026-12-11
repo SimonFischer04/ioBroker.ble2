@@ -2,12 +2,13 @@ import type { AdminConnection } from "@iobroker/socket-client";
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
 	BluetoothMapGraph,
-	SCANNER_NODE_ID,
 	type BluetoothMapGraphHandle,
-	type GraphDevice,
+	type GraphNode,
 	type MapPalette,
 	type SignalQuality,
 } from "./BluetoothMapGraph";
+import { useBluetoothTopology } from "./useBluetoothTopology";
+import type { BluetoothBridge } from "../../src/lib/bluetooth-topology";
 import {
 	useBluetoothDevices,
 	type BluetoothDevice,
@@ -26,7 +27,7 @@ import zhCn from "../i18n/zh-cn/translations.json";
 import "./bluetooth-map.css";
 
 // Only use the JSONConfig props available in both the Admin 7 and 8 hosts.
-interface BluetoothMapProps {
+export interface BluetoothAdminProps {
 	oContext: {
 		adapterName: string;
 		instance: number;
@@ -36,10 +37,12 @@ interface BluetoothMapProps {
 		themeType: "light" | "dark";
 		imagePrefix?: string;
 	};
-	originalData: Pick<ioBroker.AdapterConfig, "server" | "hciDevice">;
 }
 
-const translations: Record<ioBroker.Languages, Record<string, string>> = {
+export const translations: Record<
+	ioBroker.Languages,
+	Record<string, string>
+> = {
 	de,
 	en,
 	es,
@@ -55,7 +58,7 @@ const translations: Record<ioBroker.Languages, Record<string, string>> = {
 
 const STRONG_RSSI = -70;
 const MEDIUM_RSSI = -85;
-const STALE_AFTER_MS = 15 * 60 * 1000;
+const STALE_AFTER_MS = 5 * 60 * 1000;
 const NO_DEVICES: BluetoothDevice[] = [];
 const SIGNAL_COLORS = {
 	light: {
@@ -94,7 +97,7 @@ function getSignalQuality(rssi: number | null): SignalQuality {
  * @param language The current Admin language.
  * @param address The device's Bluetooth address.
  */
-function getDeviceName(
+export function getDeviceName(
 	name: ioBroker.StringOrTranslated | undefined,
 	language: ioBroker.Languages,
 	address: string,
@@ -105,23 +108,34 @@ function getDeviceName(
 }
 
 /**
+ * Gives each bridge a label that names its actual scanner type.
+ *
+ * @param kind The bridge type.
+ */
+function bridgeLabel(kind: BluetoothBridge["kind"]): string {
+	return {
+		local: "Local Bluetooth adapter",
+		android: "Android BLE proxy",
+		server: "Remote BLE server",
+		remote: "BLE scanner",
+	}[kind];
+}
+
+/**
  * Show the scanner and live RSSI readings for devices of the current instance.
  *
  * @param props The JSONConfig host context and the saved settings.
  * @param props.oContext The context supplied by Admin.
- * @param props.originalData The saved instance settings.
  */
-function BluetoothMap({
-	oContext,
-	originalData,
-}: BluetoothMapProps): React.ReactElement {
+function BluetoothMap({ oContext }: BluetoothAdminProps): React.ReactElement {
 	const { adapterName, instance, socket, theme, themeType } = oContext;
 	const namespace = `${adapterName}.${instance}`;
 	const language = oContext.systemConfig?.language ?? "en";
 	const translate = (key: string): string =>
 		translations[language]?.[key] ?? key;
 	const { data, retry } = useBluetoothDevices(socket, namespace);
-	const [selected, setSelected] = useState(SCANNER_NODE_ID);
+	const topology = useBluetoothTopology(socket, namespace);
+	const [selected, setSelected] = useState("");
 	const [showRssi, setShowRssi] = useState(false);
 	const [now, setNow] = useState(Date.now);
 	const graph = useRef<BluetoothMapGraphHandle>(null);
@@ -159,12 +173,12 @@ function BluetoothMap({
 					a.address.localeCompare(b.address),
 			);
 	}, [devices, language, namespace]);
-	const graphDevices = useMemo<GraphDevice[]>(() => {
+	const graphDevices = useMemo<GraphNode[]>(() => {
 		const counts = new Map<string, number>();
 		for (const { name } of items) {
 			counts.set(name, (counts.get(name) ?? 0) + 1);
 		}
-		return items.map(({ id, address, name, rssi, lastSeen }) => {
+		return items.map(({ id, address, name }) => {
 			const characters = Array.from(name);
 			const shortName =
 				characters.length > 21
@@ -176,17 +190,47 @@ function BluetoothMap({
 					(counts.get(name) ?? 0) > 1
 						? `${shortName} · ${address.slice(-5)}`
 						: shortName,
-				rssi,
-				quality: getSignalQuality(rssi),
-				stale: lastSeen !== null && now - lastSeen >= STALE_AFTER_MS,
 			};
 		});
-	}, [items, now]);
+	}, [items]);
 
-	const device = items.find(({ id }) => id === selected);
-	const deviceChoice = device?.id ?? SCANNER_NODE_ID;
+	const scanners = (topology?.bridges ?? []).map((bridge) => ({
+		...bridge,
+		nodeId: `bridge:${bridge.id}`,
+	}));
+	const graphScanners = scanners.map(({ nodeId, endpoint }) => ({
+		id: nodeId,
+		label: endpoint,
+	}));
+	const receptions = useMemo(() => {
+		const itemIds = new Map(items.map(({ address, id }) => [address, id]));
+		const bridgeIds = new Set(topology?.bridges.map(({ id }) => id));
+		return (topology?.devices ?? []).flatMap(({ address, gateways }) => {
+			const deviceId = itemIds.get(address);
+			if (!deviceId) {
+				return [];
+			}
+			return gateways
+				.filter(({ id }) => bridgeIds.has(id))
+				.map(({ id, rssi, lastSeen }) => ({
+					scannerId: `bridge:${id}`,
+					deviceId,
+					rssi,
+					quality: getSignalQuality(rssi),
+					stale: now - lastSeen >= STALE_AFTER_MS,
+				}));
+		});
+	}, [items, topology, now]);
+	const deviceChoice =
+		([
+			...items.map(({ id }) => id),
+			...scanners.map(({ nodeId }) => nodeId),
+		].includes(selected)
+			? selected
+			: (scanners[0]?.nodeId ?? items[0]?.id)) ?? "";
+	const device = items.find(({ id }) => id === deviceChoice);
+	const scanner = scanners.find(({ nodeId }) => nodeId === deviceChoice);
 	const scannerActive = data.status === "ready" && data.scannerActive;
-	const scannerLabel = translate("BLE scanner");
 	const scannerIcon = `${(oContext.imagePrefix ?? "").replace(/\/$/, "")}/adapter/${adapterName}/ble2.png`;
 	const mapBackground = dark ? "#171e2a" : "#f6f8fc";
 	const themeVariables = {
@@ -215,7 +259,7 @@ function BluetoothMap({
 		{ color: colors.unknown, label: translate("Unknown signal") },
 		{
 			color: colors.unknown,
-			label: translate("Last seen 15 min ago or more"),
+			label: translate("Last seen 5 min ago or more"),
 			dashed: true,
 		},
 	];
@@ -256,7 +300,7 @@ function BluetoothMap({
 						</span>
 					)}
 				</div>
-				{items.length > 0 && (
+				{(items.length > 0 || scanners.length > 0) && (
 					<div className="ble-map-controls">
 						<label>
 							<input
@@ -319,13 +363,14 @@ function BluetoothMap({
 					{translate("No BLE devices have been recorded yet.")}
 				</p>
 			)}
-			{items.length > 0 && (
+			{(items.length > 0 || scanners.length > 0) && (
 				<>
 					<div className="ble-map-layout">
 						<BluetoothMapGraph
 							ref={graph}
 							devices={graphDevices}
-							scannerLabel={scannerLabel}
+							scanners={graphScanners}
+							receptions={receptions}
 							scannerIcon={scannerIcon}
 							showRssi={showRssi}
 							selected={deviceChoice}
@@ -348,9 +393,11 @@ function BluetoothMap({
 									graph.current?.focus(event.target.value);
 								}}
 							>
-								<option value={SCANNER_NODE_ID}>
-									{scannerLabel}
-								</option>
+								{scanners.map(({ nodeId, kind, endpoint }) => (
+									<option key={nodeId} value={nodeId}>
+										{`${translate(bridgeLabel(kind))} · ${endpoint}`}
+									</option>
+								))}
 								{items.map(({ id, name, address }) => (
 									<option key={id} value={id}>
 										{name === address
@@ -392,25 +439,30 @@ function BluetoothMap({
 										</dd>
 									</>
 								) : (
-									<>
-										<dt>
-											{originalData.server
-												? translate("Remote BLE server")
-												: translate(
-														"Local Bluetooth adapter",
-													)}
-										</dt>
-										<dd>
-											<code>
-												{originalData.server ||
-													`hci${originalData.hciDevice ?? 0}`}
-											</code>
-										</dd>
-										<dt>{translate("Instance")}</dt>
-										<dd>
-											<code>{namespace}</code>
-										</dd>
-									</>
+									scanner && (
+										<>
+											<dt>
+												{translate(
+													bridgeLabel(scanner.kind),
+												)}
+											</dt>
+											<dd>
+												<code>{scanner.endpoint}</code>
+											</dd>
+											<dt>{translate("Connection")}</dt>
+											<dd>
+												{translate(
+													scanner.connected
+														? "Connected"
+														: "Disconnected",
+												)}
+											</dd>
+											<dt>{translate("Instance")}</dt>
+											<dd>
+												<code>{namespace}</code>
+											</dd>
+										</>
+									)
 								)}
 							</dl>
 						</aside>
@@ -437,4 +489,4 @@ function BluetoothMap({
 	);
 }
 
-export default { BluetoothMap };
+export { BluetoothMap };

@@ -123,6 +123,19 @@ exports.runTests = function (suite) {
 			}
 			const list = await send("loadDevices", {});
 			expect(list.total).to.equal(4);
+			const { result: topology } = await sendToAdapter(
+				harness,
+				"getBluetoothTopology",
+				{},
+			);
+			expect(topology.bridges).to.deep.equal(
+				entries.map(({ endpoint, android }) => ({
+					id: `server:${endpoint}`,
+					endpoint,
+					kind: android ? "android" : "server",
+					connected: false,
+				})),
+			);
 			const scanners = list.add.filter(({ id }) => id !== "local");
 			expect(
 				scanners.map(({ id, actions }) => [

@@ -59,6 +59,7 @@
     "pvvx thermometers (MAC addresses):": "pvvx 温度计（MAC 地址）：",
     "Settings": "设置",
     "Devices": "设备",
+    "Bridges": "网桥",
     "Bluetooth device map": "蓝牙设备拓扑图",
     "Recorded BLE devices": "已记录的 BLE 设备",
     "BLE scanner": "BLE 扫描器",

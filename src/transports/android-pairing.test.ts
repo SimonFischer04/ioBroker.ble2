@@ -155,7 +155,7 @@ describe("Android gateway pairing", () => {
 		});
 		const result = await pairAndroidDevice(settings, { address, pin });
 		expect(describeAndroidPairing(result)).to.equal(
-			"Android ended pairing before asking for a PIN. Check that the thermometer is in range and available for a Bluetooth connection.",
+			"Android ended pairing before asking for a PIN. Check that the device is in range and available for a Bluetooth connection.",
 		);
 	});
 

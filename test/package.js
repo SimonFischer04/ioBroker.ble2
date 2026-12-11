@@ -13,7 +13,12 @@ describe("Instance settings", () => {
 		);
 		assert.deepEqual(
 			managerTabs.map(({ label }) => label),
-			["Devices"],
+			["Bridges"],
+		);
+		assert.equal(tabs._bleDevices.label, "Devices");
+		assert.equal(
+			tabs._bleDevices.items._bleDeviceList.name,
+			"Ble2AdminComponents/Components/BluetoothDeviceList",
 		);
 		assert.equal(tabs._androidPairing, undefined);
 		for (const key of [

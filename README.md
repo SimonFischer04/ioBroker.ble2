@@ -30,7 +30,7 @@ If `info.driverState` is `driverError`, check the instance log for the scanner's
 
 **Reset RSSI after inactivity [s]** sets a device's `rssi` to `0` after the configured time without an advertisement. A fresh advertisement restores the measured value. Use a timeout longer than the device's normal advertising interval. The default `0` disables the reset.
 
-Open **Devices** in the instance settings to configure Bluetooth scanners. In **Settings**, enter the UUIDs of the advertised services you want to record (as found in the nRF Connect app).
+Open **Bridges** in the instance settings to configure Bluetooth scanners. In **Settings**, enter the UUIDs of the advertised services you want to record (as found in the nRF Connect app).
 
 ### Restrict discovery by Bluetooth address
 
@@ -50,10 +50,10 @@ Remote scanner command-line flags and the TCP protocol are unchanged. For scanne
 
 ### Periodic scans
 
-Open the **Local Bluetooth adapter** card in **Devices** and set **Local scan interval [min]** and **Local scan duration [s]** to leave the Bluetooth adapter idle between scan windows. The first scan starts immediately. The duration must be shorter than the interval. An interval of `0` keeps continuous scanning. The scanner's connection indicator follows the active scan windows. On a standalone remote scanner, use `--scanInterval` and `--scanDuration`, both in seconds.
+Open the **Local Bluetooth adapter** card in **Bridges** and set **Local scan interval [min]** and **Local scan duration [s]** to leave the Bluetooth adapter idle between scan windows. The first scan starts immediately. The duration must be shorter than the interval. An interval of `0` keeps continuous scanning. The scanner's connection indicator follows the active scan windows. On a standalone remote scanner, use `--scanInterval` and `--scanDuration`, both in seconds.
 
 ### Running without Bluetooth hardware
-The Bluetooth adapter of the host is optional. Disable or remove the **Local Bluetooth adapter** card in **Devices** to run the adapter as a hub for remote scanners and other adapters. In this mode the Bluetooth driver is not loaded, so neither Bluetooth hardware, nor the `setcap` command above, nor host mode networking in Docker are needed.
+The Bluetooth adapter of the host is optional. Disable or remove the **Local Bluetooth adapter** card in **Bridges** to run the adapter as a hub for remote scanners and other adapters. In this mode the Bluetooth driver is not loaded, so neither Bluetooth hardware, nor the `setcap` command above, nor host mode networking in Docker are needed.
 
 If the option is enabled but the Bluetooth adapter cannot be used (no hardware, missing permissions, driver not installed), the adapter logs an error and keeps running, so it can still receive advertisements from other adapters.
 
@@ -68,7 +68,7 @@ sudo setcap cap_net_raw+eip $(eval readlink -f `which node`)
 node blerp.js --listenPort 8734 --hciDevice 0
 ```
 
-Open **Devices → Add device**, choose **Remote gateway**, and enter `host` or `host:port` (default port 8734). Several servers can be used at the same time, together with the Bluetooth adapter of the ioBroker host and with other adapters that deliver advertisements. Every server is a gateway of its own (`server:<host>:<port>`): a packet that several of them receive is decoded once, and when a server is unreachable the adapter tries again every 10 seconds.
+Open **Bridges → Add device**, choose **Remote gateway**, and enter `host` or `host:port` (default port 8734). Several servers can be used at the same time, together with the Bluetooth adapter of the ioBroker host and with other adapters that deliver advertisements. Every server is a gateway of its own (`server:<host>:<port>`): a packet that several of them receive is decoded once, and when a server is unreachable the adapter tries again every 10 seconds.
 
 Things to know:
 * A server serves one adapter instance at a time.
@@ -79,17 +79,21 @@ Things to know:
 
 Up to version 0.14 there was a single server (setting "Use remote server"), which disabled the Bluetooth adapter of the host. Such a configuration is moved to the new setting when the adapter starts, and the Bluetooth adapter of the host stays disabled.
 
-### Devices
+### Bridges
 
-In the `ble2` instance settings, the **Devices** tab embeds Device Manager. Select **Add device** and choose **Host Bluetooth adapter** or **Remote gateway**. Each configured scanner has its own card with its settings and a remove action. Gateways supplied by other adapters appear once they have sent a message to `ble2`. Configure those gateways in the adapter that supplies them.
+In the `ble2` instance settings, the **Bridges** tab embeds Device Manager. Select **Add device** and choose **Host Bluetooth adapter** or **Remote gateway**. Each configured scanner has its own card with its settings and a remove action. Gateways supplied by other adapters appear once they have sent a message to `ble2`. Configure those gateways in the adapter that supplies them.
 
 Use the switch on the **Local Bluetooth adapter** card to enable or disable host scanning. Each `ble2` instance can select one HCI adapter, listed by name and bus type, for example `hci0 (USB)`. Enter the HCI index manually if the adapter list is unavailable. An existing host card stays visible while disabled.
 
 For each phone running the Android BLE proxy demo app, tap **Copy setup for ble2** and paste the result into **Android gateway setup** when adding or editing a remote gateway. To set it up manually, use the **Remote scanner** address on port 8734, enable **Android PIN pairing**, and enter the phone's TLS certificate fingerprint and owner token. The adapter uses secure pairing port 8735 automatically. Saving gateway settings restarts the BLE adapter. [Android BLE proxy demo app](https://github.com/SimonFischer04/iobroker-ble-proxy-demoapp)
 
-From the Android gateway's card, choose **Pair thermometer** and enter its Bluetooth MAC address and six-digit PIN. The selected phone needs to have seen the thermometer during the last five minutes.
+From the Android gateway's card, choose **Pair Bluetooth device** and enter its Bluetooth MAC address and six-digit PIN. The selected phone needs to have seen the device during the last five minutes.
 
 The PIN travels over a certificate-pinned TLS connection on port 8735. The adapter keeps the PIN out of its saved configuration and states. Android may ask you to enter it in a system dialog, depending on the pairing mode.
+
+### Devices and map
+
+The **Devices** tab lists saved devices and devices heard in the past ten minutes. The **Bluetooth device map** displays each bridge as its own node. A line to a recorded device represents a recent advertisement received by that bridge. Enable **Show RSSI labels** to see each bridge's signal strength.
 
 ## Receiving advertisements from other adapters
 Other adapters can deliver the BLE advertisements they receive, e.g. from ESPHome Bluetooth proxies distributed in the house. They are handled exactly like the ones received by the local Bluetooth adapter: the same plugins, the same objects and states. The device ID is the MAC address in lowercase, no matter which receiver delivered the advertisement.
@@ -409,10 +413,12 @@ No `NPM_TOKEN` secret is needed. The deploy job has `id-token: write` for npm au
 * **BREAKING:** Require js-controller 7.2.2 or newer; update adapter-core and release tools, repository metadata, and Dependabot configuration.
 -->
 ### __WORK IN PROGRESS__
+* List scanners in **Bridges** and Bluetooth devices in **Devices**. Draw each bridge and its own receptions in the map.
+* Use generic Bluetooth device names for Android pairing.
 * Update scanner connection status live in Device Manager and explain pairing failures that occur before Android requests a PIN.
 * Import the Android scanner address and pairing credentials together from the demo app.
 * **BREAKING:** Require admin 7.8.20 or newer for the embedded Device Manager.
-* Manage host Bluetooth and multiple remote scanners together in the **Devices** tab. Android gateway cards can pair thermometers using their own credentials.
+* Manage host Bluetooth and multiple remote scanners in Device Manager. Android gateway cards can pair Bluetooth devices using their own credentials.
 * Read Mi Flora battery levels through a connecting gateway.
 * Allow a named GATT gateway for devices that have not been observed.
 * Read calibrated Parrot Flower Power data through a connecting gateway.
