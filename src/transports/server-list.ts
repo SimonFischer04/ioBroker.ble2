@@ -11,6 +11,16 @@ export interface RemoteServer {
 	gatewayId: string;
 }
 
+/**
+ * Renders an endpoint in the format accepted by the scanner settings.
+ *
+ * @param server The remote scanner.
+ */
+export function formatRemoteServer(server: RemoteServer): string {
+	const { host, port } = server;
+	return host.includes(":") ? `[${host}]:${port}` : `${host}:${port}`;
+}
+
 const HOSTNAME_REGEX =
 	/^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*$/;
 const IPV6_REGEX = /^[0-9A-Fa-f:.]+$/;

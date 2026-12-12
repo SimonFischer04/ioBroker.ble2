@@ -58,6 +58,8 @@
     "When disabled, only advertisements from remote scan servers and other adapters are handled. No Bluetooth hardware is needed then.": "Indien uitgeschakeld, worden alleen advertenties van externe scanservers en andere adapters verwerkt. Er is dan geen Bluetooth-hardware nodig.",
     "pvvx thermometers (MAC addresses):": "pvvx-thermometers (MAC-adressen):",
     "Settings": "Instellingen",
+    "Devices": "Apparaten",
+    "Bridges": "Bridges",
     "Bluetooth device map": "Bluetooth-apparaatkaart",
     "Recorded BLE devices": "Geregistreerde BLE-apparaten",
     "BLE scanner": "BLE-scanner",
@@ -91,5 +93,14 @@
     "Enter a valid Bluetooth MAC address.": "Voer een geldig Bluetooth-MAC-adres in.",
     "Enter a 32-digit hexadecimal bindkey.": "Voer een sleutel met 32 hexadecimale cijfers in.",
     "LYWSD02 clock sync (MAC addresses)": "LYWSD02-kloksynchronisatie (MAC-adressen)",
-    "Add one factory-firmware LYWSD02 per line to set its clock daily through a gateway.": "Voeg één LYWSD02 met fabrieksfirmware per regel toe om de klok dagelijks via een gateway in te stellen."
+    "Add one factory-firmware LYWSD02 per line to set its clock daily through a gateway.": "Voeg één LYWSD02 met fabrieksfirmware per regel toe om de klok dagelijks via een gateway in te stellen.",
+    "Android BLE proxy": "Android BLE-proxy",
+    "Android scanner": "Android-scanner",
+    "TLS certificate fingerprint": "Vingerafdruk van TLS-certificaat",
+    "Android owner token": "Android-eigenaarstoken",
+    "Pairing PIN": "Koppelingspincode",
+    "Pair thermometer": "Thermometer koppelen",
+    "Save the gateway settings before pairing.": "Sla de gatewayinstellingen op voordat je gaat koppelen.",
+    "Android pairing status": "Android-koppelingsstatus",
+    "Pairing started.": "Koppeling gestart."
 }

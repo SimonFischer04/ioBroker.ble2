@@ -1,10 +1,13 @@
 import * as utils from "@iobroker/adapter-core";
+import { BluetoothDeviceManager } from "./api/bluetooth-device-manager";
+import { GatewayDeviceManager } from "./api/gateway-device-manager";
 import { CORE_COMMANDS, createMessageHandler } from "./api/message-handler";
 import { ConnectionManager } from "./connections/connection-manager";
 import { DeviceRegistry } from "./devices/device-registry";
 import { GatewayRegistry } from "./gateways/gateway-registry";
 import type { PeripheralInfo } from "./lib/advertisement";
 import { DevicePresence } from "./lib/device-presence";
+import { restoreGatewaySettings } from "./lib/gateway-settings";
 import { Global as _ } from "./lib/global";
 import { parseHciIndex } from "./lib/hci-ports";
 import { extendState } from "./lib/iobroker-objects";
@@ -14,6 +17,7 @@ import { PluginHost } from "./lib/plugin-host";
 import plugins from "./plugins";
 import { AdvertisementProcessor } from "./scanner/advertisement-processor";
 import { fixServiceName, matchesServiceFilter } from "./scanner/service-filter";
+import { createAndroidPairing } from "./transports/android-pairing";
 import { NobleLocalTransport } from "./transports/noble-local";
 import { NobleRemoteTransport } from "./transports/noble-remote";
 import { RemoteGatewayTransport } from "./transports/remote-gateway";
@@ -76,6 +80,7 @@ const adapter = utils.adapter({
 				);
 			}
 		}
+		await restoreGatewaySettings(adapter);
 
 		// Plugins laden
 		_.adapter.log.info(
@@ -146,42 +151,24 @@ const adapter = utils.adapter({
 		});
 		await gateways.init();
 
-		if (
-			Array.isArray(adapter.config.presenceDevices) &&
-			adapter.config.presenceDevices.length > 0
-		) {
-			devicePresence = new DevicePresence(
-				adapter,
-				adapter.config.presenceDevices,
-				async (deviceId, present): Promise<void> => {
-					const stateId = `${deviceId}.present`;
-					await extendState(stateId, {
-						id: "present",
-						common: {
-							name: "Present",
-							type: "boolean",
-							role: "indicator",
-							read: true,
-							write: false,
-						},
-					});
-					await adapter.setStateChangedAsync(stateId, present, true);
-				},
-			);
-			try {
-				const objects = await adapter.getAdapterObjectsAsync();
-				const prefix = `${adapter.namespace}.`;
-				for (const [id, object] of Object.entries(objects)) {
-					if (object.type === "device" && id.startsWith(prefix)) {
-						devicePresence.restore(id.slice(prefix.length));
-					}
-				}
-			} catch (error) {
-				adapter.log.warn(
-					`Could not restore presence states: ${String(error)}`,
-				);
-			}
-		}
+		devicePresence = await DevicePresence.load(
+			adapter,
+			adapter.config.presenceDevices,
+			async (deviceId, present): Promise<void> => {
+				const stateId = `${deviceId}.present`;
+				await extendState(stateId, {
+					id: "present",
+					common: {
+						name: "Present",
+						type: "boolean",
+						role: "indicator",
+						read: true,
+						write: false,
+					},
+				});
+				await adapter.setStateChangedAsync(stateId, present, true);
+			},
+		);
 
 		const devices = new DeviceRegistry();
 		processor = new AdvertisementProcessor(
@@ -198,6 +185,7 @@ const adapter = utils.adapter({
 		);
 		await processor.restoreRssiTimers();
 		await processor.startSuggestions();
+		await adapter.setStateAsync("info.androidPairing", "", true);
 		const handleAdvertisement = (peripheral: PeripheralInfo): void => {
 			processor!.process(peripheral).catch((e) => {
 				adapter.log.error(
@@ -255,6 +243,9 @@ const adapter = utils.adapter({
 		// The active parts of the plugins, started once the transports run
 		pluginHost = new PluginHost(adapter.log);
 
+		const androidPairing = createAndroidPairing(adapter.config);
+		new GatewayDeviceManager(adapter, gateways, androidPairing);
+		new BluetoothDeviceManager(adapter, devices, gateways, devicePresence);
 		handleMessage = createMessageHandler({
 			adapter,
 			gateways,
@@ -262,11 +253,14 @@ const adapter = utils.adapter({
 			remoteGateway,
 			connections,
 			plugins: pluginHost,
+			androidPairing,
 		});
 
 		// And start scanning: with the Bluetooth adapter of this host and with the remote scan
 		// servers, all at the same time
-		const useLocalScanner = adapter.config.localScanner !== false;
+		const useLocalScanner =
+			adapter.config.localScanner !== false &&
+			adapter.config.localScanner !== null;
 		const { servers, invalid } = parseServerList(
 			adapter.config.remoteServers,
 		);
@@ -380,7 +374,9 @@ const adapter = utils.adapter({
 	// eslint-disable-next-line @typescript-eslint/require-await
 	message: async (obj) => {
 		if (handleMessage) {
-			handleMessage(obj);
+			if (!obj?.command.startsWith("dm:")) {
+				handleMessage(obj);
+			}
 		} else if (obj?.callback) {
 			// The adapter is still starting
 			adapter.sendTo(

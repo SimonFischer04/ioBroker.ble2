@@ -58,6 +58,8 @@
     "When disabled, only advertisements from remote scan servers and other adapters are handled. No Bluetooth hardware is needed then.": "Si désactivé, seules les annonces des serveurs de scan distants et des autres adaptateurs sont traitées. Aucun matériel Bluetooth n'est alors nécessaire.",
     "pvvx thermometers (MAC addresses):": "Thermomètres pvvx (adresses MAC) :",
     "Settings": "Paramètres",
+    "Devices": "Appareils",
+    "Bridges": "Passerelles",
     "Bluetooth device map": "Carte des appareils Bluetooth",
     "Recorded BLE devices": "Appareils BLE enregistrés",
     "BLE scanner": "Scanner BLE",
@@ -91,5 +93,14 @@
     "Enter a valid Bluetooth MAC address.": "Saisissez une adresse MAC Bluetooth valide.",
     "Enter a 32-digit hexadecimal bindkey.": "Saisissez une clé de 32 chiffres hexadécimaux.",
     "LYWSD02 clock sync (MAC addresses)": "Synchronisation de l’horloge LYWSD02 (adresses MAC)",
-    "Add one factory-firmware LYWSD02 per line to set its clock daily through a gateway.": "Ajoutez un LYWSD02 avec son micrologiciel d’origine par ligne pour régler son horloge chaque jour via une passerelle."
+    "Add one factory-firmware LYWSD02 per line to set its clock daily through a gateway.": "Ajoutez un LYWSD02 avec son micrologiciel d’origine par ligne pour régler son horloge chaque jour via une passerelle.",
+    "Android BLE proxy": "Proxy BLE Android",
+    "Android scanner": "Scanner Android",
+    "TLS certificate fingerprint": "Empreinte du certificat TLS",
+    "Android owner token": "Jeton du propriétaire Android",
+    "Pairing PIN": "Code PIN d’association",
+    "Pair thermometer": "Associer le thermomètre",
+    "Save the gateway settings before pairing.": "Enregistrez les réglages de la passerelle avant l’association.",
+    "Android pairing status": "État de l’association Android",
+    "Pairing started.": "Association démarrée."
 }

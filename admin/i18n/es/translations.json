@@ -58,6 +58,8 @@
     "When disabled, only advertisements from remote scan servers and other adapters are handled. No Bluetooth hardware is needed then.": "Si se desactiva, solo se procesan los anuncios de servidores de escaneo remotos y de otros adaptadores. En ese caso no se necesita hardware Bluetooth.",
     "pvvx thermometers (MAC addresses):": "Termómetros pvvx (direcciones MAC):",
     "Settings": "Configuración",
+    "Devices": "Dispositivos",
+    "Bridges": "Puentes",
     "Bluetooth device map": "Mapa de dispositivos Bluetooth",
     "Recorded BLE devices": "Dispositivos BLE registrados",
     "BLE scanner": "Escáner BLE",
@@ -91,5 +93,14 @@
     "Enter a valid Bluetooth MAC address.": "Introduce una dirección MAC Bluetooth válida.",
     "Enter a 32-digit hexadecimal bindkey.": "Introduce una clave de 32 dígitos hexadecimales.",
     "LYWSD02 clock sync (MAC addresses)": "Sincronización del reloj LYWSD02 (direcciones MAC)",
-    "Add one factory-firmware LYWSD02 per line to set its clock daily through a gateway.": "Añade un LYWSD02 con firmware de fábrica por línea para ajustar su reloj a diario a través de una pasarela."
+    "Add one factory-firmware LYWSD02 per line to set its clock daily through a gateway.": "Añade un LYWSD02 con firmware de fábrica por línea para ajustar su reloj a diario a través de una pasarela.",
+    "Android BLE proxy": "Proxy BLE de Android",
+    "Android scanner": "Escáner Android",
+    "TLS certificate fingerprint": "Huella digital del certificado TLS",
+    "Android owner token": "Token de propietario de Android",
+    "Pairing PIN": "PIN de emparejamiento",
+    "Pair thermometer": "Emparejar termómetro",
+    "Save the gateway settings before pairing.": "Guarda la configuración de la puerta de enlace antes de emparejar.",
+    "Android pairing status": "Estado de emparejamiento de Android",
+    "Pairing started.": "Emparejamiento iniciado."
 }
