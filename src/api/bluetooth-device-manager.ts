@@ -228,11 +228,9 @@ export class BluetoothDeviceManager extends DeviceManagement {
 			this.registry,
 		);
 		const reception = devices.find((device) => device.address === address);
-		const signal = await this.adapter.getStateAsync(`${address}.rssi`);
-		const lastSeen = Math.max(
-			signal?.ts ?? 0,
-			...(reception?.gateways.map(({ lastSeen }) => lastSeen) ?? []),
-		);
+		const lastSeen = reception?.gateways.length
+			? Math.max(...reception.gateways.map(({ lastSeen }) => lastSeen))
+			: await this.getRecordedLastSeen(address);
 		const endpoints = new Map(
 			bridges.map(({ id, endpoint }) => [id, endpoint]),
 		);
@@ -267,6 +265,19 @@ export class BluetoothDeviceManager extends DeviceManagement {
 			},
 		};
 		return { id: address, schema };
+	}
+
+	private async getRecordedLastSeen(address: string): Promise<number> {
+		const signal = await this.adapter.getStateAsync(`${address}.rssi`);
+		if (typeof signal?.val === "number" && signal.val !== 0) {
+			return signal.ts;
+		}
+		const lastSeen = (
+			await this.adapter.getStateAsync(`${address}.lastSeen`)
+		)?.val;
+		return typeof lastSeen === "number" && Number.isFinite(lastSeen)
+			? lastSeen
+			: 0;
 	}
 }
 

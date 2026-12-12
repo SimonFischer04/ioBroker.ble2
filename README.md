@@ -391,6 +391,7 @@ No `NPM_TOKEN` secret is needed. The deploy job has `id-token: write` for npm au
 * **BREAKING:** Require js-controller 7.2.2 or newer; update adapter-core and release tools, repository metadata, and Dependabot configuration.
 -->
 ### __WORK IN PROGRESS__
+* Keep the actual last reception time after RSSI expires, preserve presence rules when resetting their state fails, and fit the Bluetooth map after its device inventory loads.
 * Run the Android gateway emulator test on changes to ble2 and to the Android app.
 * Configure presence tracking on individual Bluetooth device cards in **Devices**. Existing rules carry over, and changes apply without restarting the adapter.
 * Use Device Manager in **Bridges** and **Devices**, with each tab loading its own inventory. Draw each bridge and its own receptions in the map.

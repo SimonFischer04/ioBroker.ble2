@@ -20,6 +20,7 @@ interface TrackedDevice {
 	lastPacket: number;
 	score: number;
 	present: boolean;
+	disabling?: boolean;
 	published?: boolean;
 	requested?: boolean;
 	revision: number;
@@ -150,7 +151,8 @@ export class DevicePresence {
 	 */
 	public async save(address: string, rule?: PresenceRule): Promise<void> {
 		const save = this.saving.then(async () => {
-			const previous = this.getRule(address);
+			const device = this.devices.get(address);
+			const previous = device?.rule;
 			if (
 				previous?.packets === rule?.packets &&
 				previous?.absenceSeconds === rule?.absenceSeconds
@@ -160,21 +162,62 @@ export class DevicePresence {
 			const rules = this.getSettings().filter(
 				(setting) => setting.address !== address,
 			);
-			if (rule) {
-				rules.push({ address, ...rule });
+			if (!rule) {
+				if (device) {
+					await this.disable(address, device, rules);
+				}
+				return;
 			}
-			const object = rule && (await this.adapter.getObjectAsync(address));
+			rules.push({ address, ...rule });
+			const object = await this.adapter.getObjectAsync(address);
 			await this.persist(rules);
 			if (!this.stopped) {
 				await this.configure(
 					address,
 					rule,
-					object && object.type === "device" ? address : undefined,
+					object?.type === "device" ? address : undefined,
 				);
 			}
 		});
 		this.saving = save.catch(() => undefined);
 		await save;
+	}
+
+	private async disable(
+		address: string,
+		device: TrackedDevice,
+		rules: PresenceSettings[],
+	): Promise<void> {
+		device.disabling = true;
+		try {
+			// Finish any in-flight writes before clearing the state. Keep the
+			// previous rule in storage until the clear has succeeded.
+			await device.pending;
+			if (this.stopped) {
+				throw new Error("Presence tracking has stopped");
+			}
+			const deviceId =
+				device.deviceId ??
+				((await this.adapter.getObjectAsync(`${address}.present`))
+					?.type === "state"
+					? address
+					: undefined);
+			if (deviceId !== undefined) {
+				const revision = device.revision;
+				await this.write(deviceId, false);
+				if (device.revision === revision) {
+					device.published = false;
+					device.requested = false;
+				}
+			}
+			await this.persist(rules);
+			this.reset(device);
+			this.devices.delete(address);
+		} catch (error) {
+			device.disabling = false;
+			this.publish(device);
+			throw error;
+		}
 	}
 
 	private getSettings(): PresenceSettings[] {
@@ -194,39 +237,31 @@ export class DevicePresence {
 
 	private configure(
 		address: string,
-		rule?: PresenceRule,
+		rule: PresenceRule,
 		recordedId?: string,
-	): Promise<void> | undefined {
+	): Promise<void> {
 		const previous = this.devices.get(address);
 		const deviceId = previous?.deviceId ?? recordedId;
 		if (previous) {
 			this.reset(previous);
 		}
-		if (rule) {
-			const device = previous ?? {
-				lastPacket: 0,
-				score: 0,
-				present: false,
-				revision: 0,
-				pending: Promise.resolve(),
-			};
-			const configured = Object.assign(device, {
-				rule,
-				deviceId,
-				decayInterval: Math.ceil(
-					(rule.absenceSeconds * 1000) / rule.packets,
-				),
-			});
-			this.devices.set(address, configured);
-			this.publish(configured);
-			return configured.pending;
-		}
-		if (previous) {
-			this.devices.delete(address);
-			previous.deviceId = deviceId;
-			this.publish(previous);
-			return previous.pending;
-		}
+		const device = previous ?? {
+			lastPacket: 0,
+			score: 0,
+			present: false,
+			revision: 0,
+			pending: Promise.resolve(),
+		};
+		const configured = Object.assign(device, {
+			rule,
+			deviceId,
+			decayInterval: Math.ceil(
+				(rule.absenceSeconds * 1000) / rule.packets,
+			),
+		});
+		this.devices.set(address, configured);
+		this.publish(configured);
+		return configured.pending;
 	}
 
 	/** @param deviceId Address of a device recorded in this instance. */
@@ -241,7 +276,7 @@ export class DevicePresence {
 	/** @param deviceId Address of the device that sent the advertisement. */
 	public observe(deviceId: string): void {
 		const device = this.devices.get(normalizeAddress(deviceId) ?? "");
-		if (this.stopped || !device) {
+		if (this.stopped || !device || device.disabling) {
 			return;
 		}
 		device.deviceId = deviceId;
@@ -317,7 +352,11 @@ export class DevicePresence {
 
 	private publish(device: TrackedDevice): void {
 		const { deviceId, present, revision } = device;
-		if (deviceId == undefined || device.requested === present) {
+		if (
+			device.disabling ||
+			deviceId == undefined ||
+			device.requested === present
+		) {
 			return;
 		}
 		device.requested = present;

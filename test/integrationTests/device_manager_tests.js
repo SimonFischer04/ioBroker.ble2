@@ -115,6 +115,63 @@ exports.runTests = function (suite) {
 		});
 	});
 
+	suite("Last reception in Device Manager", (getHarness) => {
+		it("keeps the advertisement time when the RSSI expires", async function () {
+			this.timeout(60000);
+			const harness = getHarness();
+			const address = "a4:c1:38:12:34:56";
+			const offline = "a4:c1:38:12:34:57";
+			const savedReception = Date.parse("2026-01-01T10:00:00Z");
+			await harness.objects.setObjectAsync(`${NAMESPACE}.${offline}`, {
+				type: "device",
+				common: { name: "Offline device" },
+				native: { address: offline },
+			});
+			await harness.states.setStateAsync(
+				`${NAMESPACE}.${offline}.lastSeen`,
+				{
+					val: savedReception,
+					ack: true,
+				},
+			);
+			await harness.states.setStateAsync(`${NAMESPACE}.${offline}.rssi`, {
+				val: 0,
+				ack: true,
+			});
+			await startAdapter(harness, {
+				plugins: "bthome",
+				rssiTimeoutSeconds: 2,
+			});
+			try {
+				const lastSeen = async (id) =>
+					(
+						await sendToAdapter(
+							harness,
+							"dm:devices:deviceDetails",
+							id,
+						)
+					).schema.items.lastSeen.data;
+				await allowNewDevices(harness);
+				await deliver(harness, "radio", [
+					{ address, rssi: -58, data: PACKETS.bthomeThermometer },
+				]);
+				await waitForValue(harness, `${address}.rssi`, -58);
+				const beforeExpiry = await lastSeen(address);
+				expect(beforeExpiry).to.match(/^\d{4}-\d{2}-\d{2}T/);
+				await waitForValue(harness, `${address}.rssi`, 0);
+				expect(await lastSeen(address)).to.equal(beforeExpiry);
+				expect(
+					await getValue(harness, `${address}.lastSeen`),
+				).to.be.closeTo(Date.parse(beforeExpiry), 2000);
+				expect(await lastSeen(offline)).to.equal(
+					new Date(savedReception).toISOString(),
+				);
+			} finally {
+				await stopAdapter(harness);
+			}
+		});
+	});
+
 	suite("Per-device presence tracking in Device Manager", (getHarness) => {
 		let harness;
 		const legacy = "a4:c1:38:00:00:11";

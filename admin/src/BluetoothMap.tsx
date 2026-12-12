@@ -202,6 +202,8 @@ function BluetoothMap({ oContext }: BluetoothAdminProps): React.ReactElement {
 		id: nodeId,
 		label: endpoint,
 	}));
+	const showGraph =
+		data.status !== "loading" && (items.length > 0 || scanners.length > 0);
 	const receptions = useMemo(() => {
 		const itemIds = new Map(items.map(({ address, id }) => [address, id]));
 		const bridgeIds = new Set(topology?.bridges.map(({ id }) => id));
@@ -300,7 +302,7 @@ function BluetoothMap({ oContext }: BluetoothAdminProps): React.ReactElement {
 						</span>
 					)}
 				</div>
-				{(items.length > 0 || scanners.length > 0) && (
+				{showGraph && (
 					<div className="ble-map-controls">
 						<label>
 							<input
@@ -363,7 +365,7 @@ function BluetoothMap({ oContext }: BluetoothAdminProps): React.ReactElement {
 					{translate("No BLE devices have been recorded yet.")}
 				</p>
 			)}
-			{(items.length > 0 || scanners.length > 0) && (
+			{showGraph && (
 				<>
 					<div className="ble-map-layout">
 						<BluetoothMapGraph

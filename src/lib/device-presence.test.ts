@@ -59,4 +59,34 @@ describe("BLE presence", () => {
 		await clock.tickAsync(60000);
 		expect(write.calledOnceWithExactly(otherAddress, true)).to.be.true;
 	});
+
+	it("keeps the rule when clearing presence fails and allows disabling again", async () => {
+		const write = stub().resolves();
+		const presence = new DevicePresence(adapter, settings, write);
+		presence.observe(otherAddress);
+		await clock.tickAsync(0);
+		expect(write.lastCall.args).to.deep.equal([otherAddress, true]);
+		write.onSecondCall().rejects(new Error("state write failed"));
+		const error = await presence
+			.save(otherAddress)
+			.catch((error: unknown) => error);
+		expect(error)
+			.to.be.an("error")
+			.with.property("message", "state write failed");
+		expect(presence.getRule(otherAddress)).to.deep.equal({
+			packets: 1,
+			absenceSeconds: 10,
+		});
+		presence.observe(otherAddress);
+		await clock.tickAsync(0);
+		await presence.save(otherAddress);
+		expect(presence.getRule(otherAddress)).to.be.undefined;
+		presence.observe(otherAddress);
+		await clock.tickAsync(0);
+		expect(write.getCalls().map((call) => call.args)).to.deep.equal([
+			[otherAddress, true],
+			[otherAddress, false],
+			[otherAddress, false],
+		]);
+	});
 });
