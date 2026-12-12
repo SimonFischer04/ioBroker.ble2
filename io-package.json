@@ -82,13 +82,16 @@
 		"connectionType": "local",
 		"dataSource": "push",
 		"messagebox": true,
+		"supportedMessages": {
+			"deviceManager": true
+		},
 		"compact": false,
 		"adminUI": {
 			"config": "json"
 		},
 		"globalDependencies": [
 			{
-				"admin": ">=7.6.20"
+				"admin": ">=7.8.20"
 			}
 		],
 		"dependencies": [
@@ -106,10 +109,24 @@
 			]
 		}
 	},
-	"encryptedNative": ["xiaomiBindkeys", "bthomeBindkeys"],
-	"protectedNative": ["xiaomiBindkeys", "bthomeBindkeys"],
+	"encryptedNative": [
+		"xiaomiBindkeys",
+		"bthomeBindkeys",
+		"androidPairingToken",
+		"androidPairingProfiles"
+	],
+	"protectedNative": [
+		"xiaomiBindkeys",
+		"bthomeBindkeys",
+		"androidPairingToken",
+		"androidPairingProfiles"
+	],
 	"native": {
 		"services": "",
+		"androidPairingGateway": "",
+		"androidPairingFingerprint": "",
+		"androidPairingToken": "",
+		"androidPairingProfiles": "[]",
 		"hciDevice": 0,
 		"scanIntervalMinutes": 0,
 		"scanWindowSeconds": 10,
@@ -131,6 +148,7 @@
 		"flowerPowerDevices": "",
 		"cyclingPowerDevices": "",
 		"pvvxSyncInterval": 24,
+		"pvvxFirmwareUpdate": false,
 		"pvvxFirmwareCheck": true,
 		"pvvxFirmwareUrl": "https://raw.githubusercontent.com/pvvx/ATC_MiThermometer/master/"
 	},
@@ -181,6 +199,19 @@
 				"read": true,
 				"write": false,
 				"def": "poweredOff"
+			},
+			"native": {}
+		},
+		{
+			"_id": "info.androidPairing",
+			"type": "state",
+			"common": {
+				"name": "Android pairing status",
+				"role": "text",
+				"type": "string",
+				"read": true,
+				"write": false,
+				"def": ""
 			},
 			"native": {}
 		},

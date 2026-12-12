@@ -83,3 +83,25 @@ export class ScanCycle {
 		return result;
 	}
 }
+/** Longest supported interval between scan starts, in seconds. */
+export const MAX_SCAN_INTERVAL = 86400;
+/** Longest supported scan window, in seconds. */
+export const MAX_SCAN_WINDOW = 3600;
+
+/**
+ * Validates continuous scanning or a periodic scan with a shorter window.
+ *
+ * @param interval Seconds between scan starts, or zero for continuous scanning.
+ * @param window Seconds spent scanning during each interval.
+ */
+export function isScanTimingValid(interval: number, window: number): boolean {
+	return (
+		Number.isInteger(interval) &&
+		interval >= 0 &&
+		interval <= MAX_SCAN_INTERVAL &&
+		Number.isInteger(window) &&
+		window > 0 &&
+		window <= MAX_SCAN_WINDOW &&
+		(interval === 0 || window < interval)
+	);
+}

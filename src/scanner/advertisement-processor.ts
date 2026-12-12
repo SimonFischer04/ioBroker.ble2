@@ -77,8 +77,28 @@ export class AdvertisementProcessor {
 		);
 		const timeout = options.rssiTimeoutSeconds;
 		if (Number.isInteger(timeout) && timeout > 0 && timeout <= 86400) {
-			this.rssiExpiry = new RssiExpiry(_.adapter, timeout * 1000, (id) =>
-				this.rssiUpdates.remove(id),
+			this.rssiExpiry = new RssiExpiry(
+				_.adapter,
+				timeout * 1000,
+				(id) => this.rssiUpdates.remove(id),
+				async (id, lastSeen) => {
+					const deviceId = id.slice(
+						_.adapter.namespace.length + 1,
+						-".rssi".length,
+					);
+					const stateId = `${deviceId}.lastSeen`;
+					await extendState(stateId, {
+						id: "lastSeen",
+						common: {
+							name: "Last received",
+							type: "number",
+							role: "value.time",
+							read: true,
+							write: false,
+						},
+					});
+					await _.adapter.setStateAsync(stateId, lastSeen, true);
+				},
 			);
 		}
 	}

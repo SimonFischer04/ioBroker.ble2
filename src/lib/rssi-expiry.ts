@@ -13,6 +13,7 @@ export class RssiExpiry {
 	 * @param adapter Adapter state and timer methods.
 	 * @param timeoutMs Time without an advertisement before resetting the RSSI.
 	 * @param onReset Invalidates a cached value after a reset is stored.
+	 * @param rememberReception Saves the reception time before replacing the RSSI.
 	 */
 	constructor(
 		private readonly adapter: Pick<
@@ -21,6 +22,10 @@ export class RssiExpiry {
 		>,
 		private readonly timeoutMs: number,
 		private readonly onReset?: (id: string) => void,
+		private readonly rememberReception?: (
+			id: string,
+			lastSeen: number,
+		) => Promise<void>,
 	) {}
 
 	/**
@@ -105,6 +110,15 @@ export class RssiExpiry {
 					device.lastSeen !== timestamp
 				) {
 					return;
+				}
+				if (this.rememberReception) {
+					await this.rememberReception(id, timestamp);
+					if (
+						this.devices.get(id) !== device ||
+						device.lastSeen !== timestamp
+					) {
+						return;
+					}
 				}
 				await this.adapter.setStateAsync(id, 0, true);
 				this.onReset?.(id);

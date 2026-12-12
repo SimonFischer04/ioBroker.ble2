@@ -9,6 +9,8 @@ declare global {
 			pvvxDevices?: string;
 			/** Hours between two time syncs of a pvvx device, 0 = no periodic sync. Missing in old configurations = 24. */
 			pvvxSyncInterval?: number;
+			/** Enables the firmware updater for validation. Hidden from Admin until hardware testing is complete. */
+			pvvxFirmwareUpdate?: boolean;
 			/** Whether the newest pvvx firmware is looked up once a day. Missing in old configurations = true. */
 			pvvxFirmwareCheck?: boolean;
 			/**

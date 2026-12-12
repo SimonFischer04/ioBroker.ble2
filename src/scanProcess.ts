@@ -7,7 +7,7 @@ import {
 	type Socket,
 } from "node:net";
 import { pick } from "./lib/misc";
-import { ScanCycle } from "./lib/scan-cycle";
+import { isScanTimingValid, ScanCycle } from "./lib/scan-cycle";
 import { matchesScanFilter } from "./lib/scan-filter";
 import {
 	ScanExitCodes,
@@ -65,15 +65,7 @@ const argv = yargs
 		},
 	})
 	.check(({ scanInterval, scanDuration }) => {
-		if (
-			!Number.isInteger(scanInterval) ||
-			scanInterval < 0 ||
-			scanInterval > 86400 ||
-			!Number.isInteger(scanDuration) ||
-			scanDuration <= 0 ||
-			scanDuration > 3600 ||
-			(scanInterval > 0 && scanDuration >= scanInterval)
-		) {
+		if (!isScanTimingValid(scanInterval, scanDuration)) {
 			throw new Error(
 				"Scan interval must be 0–86400 seconds and a scan window of 1–3600 seconds must be shorter than a nonzero interval.",
 			);

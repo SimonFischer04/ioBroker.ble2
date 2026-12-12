@@ -312,3 +312,7 @@ Thumbs.db
 
 # ioBroker dev-server
 .dev-server/
+
+# secret files
+ble-proxy-debug.keystore
+ble-proxy-debug.p12

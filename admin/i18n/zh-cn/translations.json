@@ -58,6 +58,8 @@
     "When disabled, only advertisements from remote scan servers and other adapters are handled. No Bluetooth hardware is needed then.": "禁用后，仅处理来自远程扫描服务器和其他适配器的广播数据，此时不需要蓝牙硬件。",
     "pvvx thermometers (MAC addresses):": "pvvx 温度计（MAC 地址）：",
     "Settings": "设置",
+    "Devices": "设备",
+    "Bridges": "网桥",
     "Bluetooth device map": "蓝牙设备拓扑图",
     "Recorded BLE devices": "已记录的 BLE 设备",
     "BLE scanner": "BLE 扫描器",
@@ -91,5 +93,14 @@
     "Enter a valid Bluetooth MAC address.": "请输入有效的蓝牙 MAC 地址。",
     "Enter a 32-digit hexadecimal bindkey.": "请输入由 32 个十六进制字符组成的密钥。",
     "LYWSD02 clock sync (MAC addresses)": "LYWSD02 时钟同步（MAC 地址）",
-    "Add one factory-firmware LYWSD02 per line to set its clock daily through a gateway.": "每行添加一个使用原厂固件的 LYWSD02，以便每天通过网关设置其时钟。"
+    "Add one factory-firmware LYWSD02 per line to set its clock daily through a gateway.": "每行添加一个使用原厂固件的 LYWSD02，以便每天通过网关设置其时钟。",
+    "Android BLE proxy": "Android BLE 代理",
+    "Android scanner": "Android 扫描器",
+    "TLS certificate fingerprint": "TLS 证书指纹",
+    "Android owner token": "Android 所有者令牌",
+    "Pairing PIN": "配对 PIN 码",
+    "Pair thermometer": "配对温度计",
+    "Save the gateway settings before pairing.": "请先保存网关设置，再进行配对。",
+    "Android pairing status": "Android 配对状态",
+    "Pairing started.": "已开始配对。"
 }

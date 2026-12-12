@@ -1,7 +1,7 @@
-import { execFile } from "node:child_process";
 import type { ConnectionManager } from "../connections/connection-manager";
 import type { DeviceRegistry } from "../devices/device-registry";
 import type { GatewayRegistry } from "../gateways/gateway-registry";
+import { getBluetoothTopology } from "../lib/bluetooth-topology";
 import { toResponse } from "../lib/gateway-error";
 import {
 	GatewayCommands,
@@ -9,14 +9,22 @@ import {
 	type GattReadResult,
 } from "../lib/gateway-protocol";
 import { parseGattRequest } from "../lib/gatt-request";
-import { getHciOptions, parseHciPorts } from "../lib/hci-ports";
+import { detectHciPorts, getHciOptions } from "../lib/hci-ports";
 import type { PluginHost } from "../lib/plugin-host";
+import {
+	androidPairingOptions,
+	describeAndroidPairing,
+	type createAndroidPairing,
+} from "../transports/android-pairing";
 import type { RemoteGatewayTransport } from "../transports/remote-gateway";
 
 /** The commands of the core. Plugins cannot take them over. */
 export const CORE_COMMANDS: readonly string[] = [
 	"getHCIOptions",
 	"getHCIPorts",
+	"getAndroidPairingGateways",
+	"pairAndroidDevice",
+	"getBluetoothTopology",
 	...Object.values(GatewayCommands),
 ];
 
@@ -34,6 +42,8 @@ export interface MessageHandlerContext {
 	connections: ConnectionManager;
 	/** Answers the commands of the plugins, e.g. of a manufacturer */
 	plugins: PluginHost;
+	/** Sends the PIN through the selected Android gateway. */
+	androidPairing: ReturnType<typeof createAndroidPairing>;
 }
 
 /**
@@ -45,6 +55,7 @@ export function createMessageHandler(
 	ctx: MessageHandlerContext,
 ): (obj: ioBroker.Message) => void {
 	const { adapter } = ctx;
+	let androidPairingRunning = false;
 
 	return (obj) => {
 		if (!obj) {
@@ -62,25 +73,69 @@ export function createMessageHandler(
 		const sender = obj.from.replace(/^system\.adapter\./, "");
 
 		switch (obj.command) {
-			case "getHCIOptions":
-			case "getHCIPorts":
+			case "getAndroidPairingGateways":
+				respond(androidPairingOptions(adapter.config));
+				return;
+
+			case "pairAndroidDevice":
 				if (!obj.callback) {
 					return;
 				}
-				execFile("hciconfig", { timeout: 3000 }, (error, stdout) => {
-					const wantsOptions = obj.command === "getHCIOptions";
-					if (error != null) {
-						respond(wantsOptions ? [] : { error });
-						return;
-					}
-					const ports = parseHciPorts(stdout);
-					respond(
-						wantsOptions
-							? getHciOptions(ports, adapter.config.hciDevice)
-							: { error: null, result: ports },
-					);
-				});
+				if (androidPairingRunning) {
+					respond({
+						error: "Android pairing is already in progress.",
+					});
+					return;
+				}
+				androidPairingRunning = true;
+				// Android can wait longer for the PIN dialog than the Admin message timeout.
+				respond({ result: "Pairing started." });
+				void adapter
+					.setStateAsync(
+						"info.androidPairing",
+						"Pairing in progress",
+						true,
+					)
+					.then(async () => {
+						const reply = await toResponse(() =>
+							ctx.androidPairing(obj.message),
+						);
+						const status = reply.error
+							? reply.error.message
+							: describeAndroidPairing(reply.result);
+						await adapter.setStateAsync(
+							"info.androidPairing",
+							status,
+							true,
+						);
+					})
+					.catch(() =>
+						adapter.log.warn(
+							"Could not update the Android pairing status.",
+						),
+					)
+					.finally(() => {
+						androidPairingRunning = false;
+					});
 				return;
+
+			case "getHCIOptions":
+			case "getHCIPorts": {
+				if (!obj.callback) {
+					return;
+				}
+				const wantsOptions = obj.command === "getHCIOptions";
+				void detectHciPorts().then(
+					(ports) =>
+						respond(
+							wantsOptions
+								? getHciOptions(ports, adapter.config.hciDevice)
+								: { error: null, result: ports },
+						),
+					(error) => respond(wantsOptions ? [] : { error }),
+				);
+				return;
+			}
 
 			case GatewayCommands.advertisements: {
 				respond(
@@ -171,6 +226,17 @@ export function createMessageHandler(
 
 			case GatewayCommands.getDevices:
 				respond({ error: null, result: ctx.devices.getDevices() });
+				return;
+
+			case "getBluetoothTopology":
+				respond({
+					error: null,
+					result: getBluetoothTopology(
+						adapter.config,
+						ctx.gateways,
+						ctx.devices,
+					),
+				});
 				return;
 
 			default:

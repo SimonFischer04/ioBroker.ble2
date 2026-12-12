@@ -1,6 +1,17 @@
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+
 interface HciPort {
 	index: number;
 	bus: string;
+}
+
+/** Lists local interfaces when the host provides hciconfig. */
+export async function detectHciPorts(): Promise<HciPort[]> {
+	const { stdout } = await promisify(execFile)("hciconfig", {
+		timeout: 3000,
+	});
+	return parseHciPorts(stdout);
 }
 
 /**
@@ -20,7 +31,7 @@ export function parseHciPorts(stdout: string): HciPort[] {
  *
  * @param value Saved HCI device setting.
  */
-export function parseHciIndex(value: number | string): number | undefined {
+export function parseHciIndex(value: unknown): number | undefined {
 	const index =
 		typeof value === "string" && /^\d+$/.test(value.trim())
 			? Number(value)

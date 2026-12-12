@@ -115,6 +115,44 @@ const INSTANCE_STATES: Record<string, ioBroker.StateCommon> = {
 	},
 };
 
+/**
+ * Hides firmware objects from older installs in Admin while retaining their data.
+ *
+ * @param adapter The adapter that owns the pvvx objects.
+ */
+export async function hidePvvxFirmwareObjects(
+	adapter: Pick<
+		ioBroker.Adapter,
+		"namespace" | "getAdapterObjectsAsync" | "extendObjectAsync"
+	>,
+): Promise<void> {
+	const prefix = `${adapter.namespace}.`;
+	const objects = await adapter.getAdapterObjectsAsync();
+	for (const [id, object] of Object.entries(objects)) {
+		if (!id.startsWith(prefix) || object.common.expert) {
+			continue;
+		}
+		const relative = id.slice(prefix.length);
+		const parts = relative.split(".");
+		const instanceState =
+			parts.length === 2 &&
+			parts[0] === "pvvx" &&
+			Object.hasOwn(INSTANCE_STATES, parts[1]);
+		const deviceState =
+			parts.length === 3 &&
+			parts[1] === "pvvx" &&
+			Object.hasOwn(DEVICE_STATES, parts[2]);
+		if (
+			(object.type === "channel" && relative === "pvvx") ||
+			(object.type === "state" && (instanceState || deviceState))
+		) {
+			await adapter.extendObjectAsync(relative, {
+				common: { expert: true },
+			});
+		}
+	}
+}
+
 /** What the updater uses from the adapter, injected so tests can replace it */
 export interface PvvxUpdaterContext {
 	/** For the objects, states and log of the update */

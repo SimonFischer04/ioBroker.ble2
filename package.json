@@ -41,6 +41,7 @@
   },
   "dependencies": {
     "@iobroker/adapter-core": "^3.4.3",
+    "@iobroker/dm-utils": "^3.2.2",
     "alcalzone-shared": "^4.0.8",
     "yargs": "^17.7.2"
   },

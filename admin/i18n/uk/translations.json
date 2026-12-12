@@ -58,6 +58,8 @@
     "BTHome": "BTHome",
     "Mopeka Pro Check": "Mopeka Pro Check",
     "Settings": "Налаштування",
+    "Devices": "Пристрої",
+    "Bridges": "Шлюзи",
     "Bluetooth device map": "Карта пристроїв Bluetooth",
     "Recorded BLE devices": "Зареєстровані пристрої BLE",
     "BLE scanner": "Сканер BLE",
@@ -91,5 +93,14 @@
     "Enter a valid Bluetooth MAC address.": "Введіть дійсну MAC-адресу Bluetooth.",
     "Enter a 32-digit hexadecimal bindkey.": "Введіть ключ із 32 шістнадцяткових цифр.",
     "LYWSD02 clock sync (MAC addresses)": "Синхронізація годинника LYWSD02 (MAC-адреси)",
-    "Add one factory-firmware LYWSD02 per line to set its clock daily through a gateway.": "Додайте по одному LYWSD02 із заводською прошивкою на рядок, щоб щодня встановлювати годинник через шлюз."
+    "Add one factory-firmware LYWSD02 per line to set its clock daily through a gateway.": "Додайте по одному LYWSD02 із заводською прошивкою на рядок, щоб щодня встановлювати годинник через шлюз.",
+    "Android BLE proxy": "Проксі BLE для Android",
+    "Android scanner": "Сканер Android",
+    "TLS certificate fingerprint": "Відбиток сертифіката TLS",
+    "Android owner token": "Токен власника Android",
+    "Pairing PIN": "PIN-код для сполучення",
+    "Pair thermometer": "Сполучити термометр",
+    "Save the gateway settings before pairing.": "Збережіть налаштування шлюзу перед сполученням.",
+    "Android pairing status": "Стан сполучення в Android",
+    "Pairing started.": "Сполучення розпочато."
 }

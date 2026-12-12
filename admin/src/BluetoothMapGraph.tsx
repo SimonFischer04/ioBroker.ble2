@@ -2,8 +2,6 @@ import React, { useEffect, useImperativeHandle, useRef, useState } from "react";
 import { DataSet } from "vis-data";
 import { Network, type Edge, type Node } from "vis-network";
 
-export const SCANNER_NODE_ID = "scanner";
-
 export type SignalQuality = "strong" | "medium" | "weak" | "unknown";
 
 /** Colors provided by both supported generations of the Admin theme. */
@@ -18,12 +16,16 @@ export interface MapPalette {
 	primary: Record<"main", string>;
 }
 
-/** A device node and its connection to the scanner. */
-export interface GraphDevice {
-	/** The full ioBroker device ID. */
+/** A device or scanner node. */
+export interface GraphNode {
 	id: string;
-	/** The display name shortened to fit the canvas. */
 	label: string;
+}
+
+/** A scanner's reception of one device. */
+export interface GraphReception {
+	scannerId: string;
+	deviceId: string;
 	/** The most recent signal strength in dBm. */
 	rssi: number | null;
 	/** The signal range used to color the edge. */
@@ -33,8 +35,9 @@ export interface GraphDevice {
 }
 
 interface GraphProps {
-	devices: GraphDevice[];
-	scannerLabel: string;
+	devices: GraphNode[];
+	scanners: GraphNode[];
+	receptions: GraphReception[];
 	showRssi: boolean;
 	selected: string;
 	onSelect: (id: string) => void;
@@ -63,11 +66,11 @@ const animation = { duration: 220, easingFunction: "easeInOutQuad" } as const;
  *
  * @param devices The devices to place around the scanner.
  */
-function deviceNodes(devices: GraphDevice[]): Node[] {
+function deviceNodes(devices: GraphNode[], innerRadius: number): Node[] {
 	const byId = [...devices].sort((a, b) => a.id.localeCompare(b.id));
 	const nodes: Node[] = [];
 	const labelSpacing = 124;
-	let radius = 154;
+	let radius = innerRadius + 154;
 
 	while (nodes.length < byId.length) {
 		const start = nodes.length;
@@ -96,7 +99,8 @@ export const BluetoothMapGraph = React.forwardRef<
 >(function BluetoothMapGraph(
 	{
 		devices,
-		scannerLabel,
+		scanners,
+		receptions,
 		showRssi,
 		selected,
 		onSelect,
@@ -111,7 +115,7 @@ export const BluetoothMapGraph = React.forwardRef<
 ): React.ReactElement {
 	const canvas = useRef<HTMLDivElement>(null);
 	const network = useRef<Network | undefined>(undefined);
-	const didFit = useRef(false);
+	const fittedScanners = useRef<string | undefined>(undefined);
 	const [graph] = useState(() => ({
 		nodes: new DataSet<Node>(),
 		edges: new DataSet<Edge>(),
@@ -165,11 +169,11 @@ export const BluetoothMapGraph = React.forwardRef<
 				/** IDs of the nodes selected by the pointer. */
 				nodes: string[];
 			}) => {
-				onSelect(event.nodes[0] ?? SCANNER_NODE_ID);
+				onSelect(event.nodes[0] ?? "");
 			},
 		);
 		network.current = view;
-		didFit.current = false;
+		fittedScanners.current = undefined;
 
 		return () => {
 			view.destroy();
@@ -179,10 +183,8 @@ export const BluetoothMapGraph = React.forwardRef<
 
 	useEffect(() => {
 		const ids = new Set<string | number>(
-			devices.map((device) => device.id),
+			[...devices, ...scanners].map(({ id }) => id),
 		);
-		graph.edges.remove(graph.edges.getIds().filter((id) => !ids.has(id)));
-		ids.add(SCANNER_NODE_ID);
 		graph.nodes.remove(graph.nodes.getIds().filter((id) => !ids.has(id)));
 
 		const font = {
@@ -193,31 +195,36 @@ export const BluetoothMapGraph = React.forwardRef<
 			strokeWidth: 4,
 		};
 		const deviceColor = dark ? "#b2a2f3" : "#6853c5";
+		const innerRadius =
+			scanners.length > 1 ? Math.max(100, scanners.length * 38) : 0;
 		graph.nodes.update([
-			{
-				id: SCANNER_NODE_ID,
-				label: scannerLabel,
-				x: 0,
-				y: 0,
-				shape: "circularImage",
-				image: scannerIcon,
-				imagePadding: 7,
-				size: 28,
-				color: {
-					background: "#fff",
-					border: "#7298f5",
-					highlight: { background: "#fff", border: "#466ae8" },
-				},
-				shadow: {
-					enabled: true,
-					color: "rgba(69, 115, 242, 0.35)",
-					size: 20,
-					x: 0,
-					y: 0,
-				},
-				font: { ...font, size: 16 },
-			},
-			...deviceNodes(devices).map((node) => ({
+			...scanners.map((scanner, index) => {
+				const angle =
+					(index * 2 * Math.PI) / scanners.length - Math.PI / 2;
+				return {
+					...scanner,
+					x: Math.cos(angle) * innerRadius,
+					y: Math.sin(angle) * innerRadius,
+					shape: "circularImage",
+					image: scannerIcon,
+					imagePadding: 7,
+					size: 28,
+					color: {
+						background: "#fff",
+						border: "#7298f5",
+						highlight: { background: "#fff", border: "#466ae8" },
+					},
+					shadow: {
+						enabled: true,
+						color: "rgba(69, 115, 242, 0.35)",
+						size: 20,
+						x: 0,
+						y: 0,
+					},
+					font: { ...font, size: 16 },
+				};
+			}),
+			...deviceNodes(devices, innerRadius).map((node) => ({
 				...node,
 				color: {
 					background: deviceColor,
@@ -234,39 +241,47 @@ export const BluetoothMapGraph = React.forwardRef<
 				font,
 			})),
 		]);
-		graph.edges.update(
-			devices.map((device) => {
-				const color = colors[device.quality];
-				return {
-					id: device.id,
-					from: SCANNER_NODE_ID,
-					to: device.id,
-					color: {
-						color,
-						highlight: color,
-						hover: color,
-						inherit: false,
-					},
-					dashes: device.stale,
-					width: 2,
-					label:
-						showRssi && device.rssi !== null
-							? `${device.rssi} dBm`
-							: "",
-					font: {
-						...font,
-						size: 12,
-						color,
-						background: palette.background.paper,
-						strokeWidth: 0,
-					},
-				};
-			}),
+		const edges = receptions.map((reception) => {
+			const color = colors[reception.quality];
+			return {
+				id: JSON.stringify([reception.scannerId, reception.deviceId]),
+				from: reception.scannerId,
+				to: reception.deviceId,
+				color: {
+					color,
+					highlight: color,
+					hover: color,
+					inherit: false,
+				},
+				dashes: reception.stale,
+				width: 2,
+				label:
+					showRssi && reception.rssi !== null
+						? `${reception.rssi} dBm`
+						: "",
+				font: {
+					...font,
+					size: 12,
+					color,
+					background: palette.background.paper,
+					strokeWidth: 0,
+				},
+			};
+		});
+		const edgeIds = new Set<string | number>(edges.map(({ id }) => id));
+		graph.edges.remove(
+			graph.edges.getIds().filter((id) => !edgeIds.has(id)),
 		);
+		graph.edges.update(edges);
 
-		if (!didFit.current && network.current) {
+		const scannerIds = JSON.stringify(scanners.map(({ id }) => id));
+		if (
+			fittedScanners.current !== scannerIds &&
+			ids.size > 0 &&
+			network.current
+		) {
 			network.current.fit();
-			didFit.current = true;
+			fittedScanners.current = scannerIds;
 		}
 	}, [
 		background,
@@ -276,13 +291,16 @@ export const BluetoothMapGraph = React.forwardRef<
 		graph,
 		palette,
 		scannerIcon,
-		scannerLabel,
+		scanners,
+		receptions,
 		showRssi,
 	]);
 
 	useEffect(() => {
-		network.current?.selectNodes([selected], selected !== SCANNER_NODE_ID);
-	}, [devices, selected]);
+		network.current?.selectNodes(
+			graph.nodes.get(selected) ? [selected] : [],
+		);
+	}, [devices, graph.nodes, scanners, selected]);
 
 	return (
 		<div
