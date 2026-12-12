@@ -161,6 +161,12 @@ exports.runTests = function (suite) {
 				.filter((c) => c.command === "gatt:write")
 				.map((c) => c.message);
 			expect(writes.map((w) => w.handle)).to.deep.equal([32, 32, 32]);
+			// The CCCD of the command characteristic is switched on after gatt:subscribe
+			expect(gateway.descriptorWrites).to.deep.equal(["33 0100"]);
+			const order = gateway.commands.map((c) => c.command);
+			expect(order.indexOf("gatt:writeDescriptor")).to.be.greaterThan(
+				order.indexOf("gatt:subscribe"),
+			);
 			expect(writes.map((w) => w.withResponse)).to.deep.equal([
 				false,
 				false,
@@ -231,6 +237,39 @@ exports.runTests = function (suite) {
 			await syncByButton();
 
 			await expectSuccess();
+		});
+
+		it("waits for the confirmation of the CCCD before the first command", async function () {
+			this.timeout(60000);
+			gateway.descriptorDelayMs = 500;
+
+			await syncByButton();
+
+			await expectSuccess();
+			const answered = gateway.timeline.indexOf("< gatt:writeDescriptor");
+			const firstWrite = gateway.timeline.indexOf("> gatt:write");
+			expect(answered).to.be.at.least(0);
+			expect(firstWrite).to.be.greaterThan(answered);
+		});
+
+		it("reports a CCCD that cannot be switched on and sends no command", async function () {
+			this.timeout(60000);
+			gateway.failDescriptor = "GATT_ERROR";
+
+			await pressButton(harness);
+
+			await waitFor(
+				async () =>
+					String(
+						await getValue(harness, `${DEVICE}.pvvx.lastError`),
+					).startsWith("GATT_ERROR: "),
+				"the error",
+				30000,
+			);
+			expect(
+				gateway.commands.filter((c) => c.command === "gatt:write"),
+			).to.deep.equal([]);
+			expect(thermometer.writes).to.deep.equal([]);
 		});
 
 		it("reports a device that does not answer like a pvvx firmware", async function () {
