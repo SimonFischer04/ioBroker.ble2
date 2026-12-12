@@ -1,0 +1,41 @@
+name: Android gateway integration
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-emulator-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pairing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Select the live app branch
+        id: app-ref
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ref=$(gh api repos/SimonFischer04/iobroker-ble-proxy-demoapp/pulls/2 \
+            --jq 'if .state == "open" then "refs/pull/2/head" else "refs/heads/" + .base.ref end')
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+      - name: Check out the Android app
+        uses: actions/checkout@v4
+        with:
+          repository: SimonFischer04/iobroker-ble-proxy-demoapp
+          ref: ${{ steps.app-ref.outputs.ref }}
+          path: .ci/app
+          persist-credentials: false
+      - uses: ./.ci/app/.github/actions/pairing-test
+        with:
+          app-directory: .ci/app
+          ble2-directory: .

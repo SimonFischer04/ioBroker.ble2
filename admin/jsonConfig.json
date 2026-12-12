@@ -286,51 +286,6 @@
                     "lg": 6,
                     "xl": 6
                 },
-                "presenceDevices": {
-                    "type": "table",
-                    "label": "Presence tracking",
-                    "help": "Add Bluetooth devices that should get a present state.",
-                    "uniqueColumns": [
-                        "address"
-                    ],
-                    "useCardFor": [
-                        "xs",
-                        "sm"
-                    ],
-                    "xs": 12,
-                    "items": [
-                        {
-                            "attr": "address",
-                            "type": "text",
-                            "title": "Bluetooth MAC address",
-                            "validator": "/^(?:[0-9a-f]{12}|(?:[0-9a-f]{2}:){5}[0-9a-f]{2})$/i.test((data.address || '').trim())",
-                            "validatorErrorText": "Enter a valid Bluetooth MAC address.",
-                            "validatorNoSaveOnError": true
-                        },
-                        {
-                            "attr": "packets",
-                            "type": "number",
-                            "title": "Packets to confirm presence",
-                            "default": 3,
-                            "min": 1,
-                            "max": 20,
-                            "step": 1
-                        },
-                        {
-                            "attr": "absenceSeconds",
-                            "type": "number",
-                            "title": "Full score decay time [s]",
-                            "default": 60,
-                            "min": 1,
-                            "max": 86400,
-                            "step": 1
-                        }
-                    ],
-                    "sm": 12,
-                    "md": 12,
-                    "lg": 12,
-                    "xl": 12
-                },
                 "_discovery": {
                     "type": "panel",
                     "xs": 12,
@@ -451,24 +406,12 @@
                     "md": 6,
                     "lg": 6,
                     "xl": 6
-                },
-                "pvvxFirmwareCheck": {
-                    "type": "checkbox",
-                    "label": "Check daily for new pvvx firmware",
-                    "help": "Once a day, the adapter looks up the newest firmware for the pvvx thermometers on GitHub (pvvx/ATC_MiThermometer) and shows it in pvvx.firmwareAvailable. Nothing is installed without pressing a button.",
-                    "default": true,
-                    "xs": 12,
-                    "sm": 6,
-                    "hidden": "!['atc'].some(p => (data._pluginSelection || []).includes(p))",
-                    "md": 6,
-                    "lg": 6,
-                    "xl": 6
                 }
             }
         },
         "_deviceManager": {
             "type": "panel",
-            "label": "Devices",
+            "label": "Bridges",
             "items": {
                 "_dm": {
                     "type": "deviceManager",
@@ -491,6 +434,23 @@
                 "width": "100%",
                 "height": "100%",
                 "overflow": "hidden"
+            }
+        },
+        "_bleDevices": {
+            "type": "panel",
+            "label": "Devices",
+            "items": {
+                "_bleDeviceManager": {
+                    "type": "custom",
+                    "name": "Ble2AdminComponents/Components/BluetoothDevices",
+                    "url": "build/customComponents.js",
+                    "bundlerType": "module",
+                    "guiApi": 2,
+                    "doNotSave": true,
+                    "style": {
+                        "width": "100%"
+                    }
+                }
             }
         },
         "_bluetooth": {

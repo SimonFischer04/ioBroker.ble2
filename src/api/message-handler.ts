@@ -1,6 +1,7 @@
 import type { ConnectionManager } from "../connections/connection-manager";
 import type { DeviceRegistry } from "../devices/device-registry";
 import type { GatewayRegistry } from "../gateways/gateway-registry";
+import { getBluetoothTopology } from "../lib/bluetooth-topology";
 import { toResponse } from "../lib/gateway-error";
 import {
 	GatewayCommands,
@@ -23,6 +24,7 @@ export const CORE_COMMANDS: readonly string[] = [
 	"getHCIPorts",
 	"getAndroidPairingGateways",
 	"pairAndroidDevice",
+	"getBluetoothTopology",
 	...Object.values(GatewayCommands),
 ];
 
@@ -224,6 +226,17 @@ export function createMessageHandler(
 
 			case GatewayCommands.getDevices:
 				respond({ error: null, result: ctx.devices.getDevices() });
+				return;
+
+			case "getBluetoothTopology":
+				respond({
+					error: null,
+					result: getBluetoothTopology(
+						adapter.config,
+						ctx.gateways,
+						ctx.devices,
+					),
+				});
 				return;
 
 			default:

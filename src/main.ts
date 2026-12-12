@@ -1,4 +1,5 @@
 import * as utils from "@iobroker/adapter-core";
+import { BluetoothDeviceManager } from "./api/bluetooth-device-manager";
 import { GatewayDeviceManager } from "./api/gateway-device-manager";
 import { CORE_COMMANDS, createMessageHandler } from "./api/message-handler";
 import { ConnectionManager } from "./connections/connection-manager";
@@ -150,42 +151,24 @@ const adapter = utils.adapter({
 		});
 		await gateways.init();
 
-		if (
-			Array.isArray(adapter.config.presenceDevices) &&
-			adapter.config.presenceDevices.length > 0
-		) {
-			devicePresence = new DevicePresence(
-				adapter,
-				adapter.config.presenceDevices,
-				async (deviceId, present): Promise<void> => {
-					const stateId = `${deviceId}.present`;
-					await extendState(stateId, {
-						id: "present",
-						common: {
-							name: "Present",
-							type: "boolean",
-							role: "indicator",
-							read: true,
-							write: false,
-						},
-					});
-					await adapter.setStateChangedAsync(stateId, present, true);
-				},
-			);
-			try {
-				const objects = await adapter.getAdapterObjectsAsync();
-				const prefix = `${adapter.namespace}.`;
-				for (const [id, object] of Object.entries(objects)) {
-					if (object.type === "device" && id.startsWith(prefix)) {
-						devicePresence.restore(id.slice(prefix.length));
-					}
-				}
-			} catch (error) {
-				adapter.log.warn(
-					`Could not restore presence states: ${String(error)}`,
-				);
-			}
-		}
+		devicePresence = await DevicePresence.load(
+			adapter,
+			adapter.config.presenceDevices,
+			async (deviceId, present): Promise<void> => {
+				const stateId = `${deviceId}.present`;
+				await extendState(stateId, {
+					id: "present",
+					common: {
+						name: "Present",
+						type: "boolean",
+						role: "indicator",
+						read: true,
+						write: false,
+					},
+				});
+				await adapter.setStateChangedAsync(stateId, present, true);
+			},
+		);
 
 		const devices = new DeviceRegistry();
 		processor = new AdvertisementProcessor(
@@ -262,6 +245,7 @@ const adapter = utils.adapter({
 
 		const androidPairing = createAndroidPairing(adapter.config);
 		new GatewayDeviceManager(adapter, gateways, androidPairing);
+		new BluetoothDeviceManager(adapter, devices, gateways, devicePresence);
 		handleMessage = createMessageHandler({
 			adapter,
 			gateways,

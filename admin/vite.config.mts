@@ -1,7 +1,7 @@
 import { federation } from "@module-federation/vite";
 import { defineConfig } from "vite";
 
-const entry = "./admin/src/BluetoothMap.tsx";
+const entry = "./admin/src/components.ts";
 
 export default defineConfig({
 	base: "./",

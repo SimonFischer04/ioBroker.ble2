@@ -179,6 +179,63 @@ async function runUpdate(harness, expected) {
  * @param {(name: string, fn: (getHarness: () => IntegrationTestHarness) => void) => void} suite - Defines a suite with a fresh harness
  */
 exports.runTests = function (suite) {
+	suite("pvvx - firmware update hidden by default", (getHarness) => {
+		it("hides existing firmware objects and starts only the clock driver", async function () {
+			this.timeout(60000);
+			const harness = getHarness();
+			const existing = [
+				"pvvx.checkFirmware",
+				"11:22:33:44:55:66.pvvx.firmwareUpdate",
+			];
+			for (const id of existing) {
+				await harness.objects.setObjectAsync(`${NAMESPACE}.${id}`, {
+					type: "state",
+					common: {
+						name: "Firmware button",
+						role: "button",
+						type: "boolean",
+						read: false,
+						write: true,
+					},
+					native: {},
+				});
+			}
+			try {
+				await startAdapter(harness, {
+					plugins: "atc",
+					pvvxDevices: DEVICE,
+					pvvxFirmwareCheck: true,
+				});
+				await waitFor(async () => {
+					const objects = await Promise.all(
+						existing.map((id) =>
+							harness.objects.getObjectAsync(
+								`${NAMESPACE}.${id}`,
+							),
+						),
+					);
+					return objects.every(
+						(object) => object?.common.expert === true,
+					);
+				}, "the existing firmware controls to be hidden");
+				await waitFor(
+					() =>
+						harness.objects.getObjectAsync(
+							`${NAMESPACE}.${DEVICE}.pvvx.syncTime`,
+						),
+					"the clock sync button",
+				);
+				expect(
+					await harness.objects.getObjectAsync(
+						`${NAMESPACE}.${DEVICE}.pvvx.firmwareUpdate`,
+					),
+				).to.not.be.ok;
+			} finally {
+				await stopAdapter(harness);
+			}
+		});
+	});
+
 	suite("pvvx - firmware update", (getHarness) => {
 		let harness;
 		let gateway;
@@ -193,6 +250,7 @@ exports.runTests = function (suite) {
 			await startAdapter(harness, {
 				plugins: "bthome, atc",
 				pvvxDevices: DEVICE,
+				pvvxFirmwareUpdate: true,
 				pvvxFirmwareCheck: false,
 				pvvxFirmwareUrl: server.url,
 			});
@@ -380,6 +438,7 @@ exports.runTests = function (suite) {
 			await startAdapter(harness, {
 				plugins: "bthome, atc",
 				pvvxDevices: DEVICE,
+				pvvxFirmwareUpdate: true,
 				pvvxFirmwareCheck: false,
 				pvvxFirmwareUrl: server.url,
 			});

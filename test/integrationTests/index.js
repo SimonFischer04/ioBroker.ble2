@@ -23,6 +23,7 @@ const pvvx_ota_tests = require("./pvvx_ota_tests");
 const pvvx_time_sync_tests = require("./pvvx_time_sync_tests");
 const remote_server_tests = require("./remote_server_tests");
 const android_pairing_tests = require("./android_pairing_tests");
+const device_manager_tests = require("./device_manager_tests");
 
 /** @import { IntegrationTestHarness } from "@iobroker/testing" */
 
@@ -42,6 +43,7 @@ exports.runTests = function (suite) {
 	// The adapter without Bluetooth hardware and without the Bluetooth driver in use
 	hub_mode_tests.runTests(suite);
 	host_bluetooth_tests.runTests(suite);
+	device_manager_tests.runTests(suite);
 
 	// Real packets of the supported devices, delivered by a gateway
 	gateway_advertisement_tests.runTests(suite);

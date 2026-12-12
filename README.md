@@ -30,7 +30,7 @@ If `info.driverState` is `driverError`, check the instance log for the scanner's
 
 **Reset RSSI after inactivity [s]** sets a device's `rssi` to `0` after the configured time without an advertisement. A fresh advertisement restores the measured value. Use a timeout longer than the device's normal advertising interval. The default `0` disables the reset.
 
-Open **Devices** in the instance settings to configure Bluetooth scanners. In **Settings**, enter the UUIDs of the advertised services you want to record (as found in the nRF Connect app).
+Open **Bridges** in the instance settings to configure Bluetooth scanners. In **Settings**, enter the UUIDs of the advertised services you want to record (as found in the nRF Connect app).
 
 ### Restrict discovery by Bluetooth address
 
@@ -39,6 +39,12 @@ Enter the addresses you want to add under **Bluetooth address allowlist for new 
 ### Suggested devices
 
 Enable **Suggest frequently seen Bluetooth devices** to see unrecorded devices in `info.suggestedDevices`. A candidate needs three sightings at least ten seconds apart within ten minutes. The list is refreshed every 15 seconds and shows the Bluetooth address, name and sighting count. Device creation still follows **Accept new devices**.
+
+### Presence tracking
+
+Open **Devices** in the instance settings and choose **Presence tracking** on a Bluetooth device card. Enable tracking and set the packet count and decay time for that device. The adapter creates a boolean `present` state once it records the device. Existing presence rules appear on their device cards automatically. Changes apply immediately. Turning tracking off sets the device's `present` state to false.
+
+Each processed advertisement adds a point to the score. The score loses one point for each elapsed share of the decay time. Presence becomes true at the configured packet count and returns to false when the score reaches zero. The defaults are three packets and 60 seconds for a full score to decay.
 
 ### Moving from ble to ble2
 
@@ -50,10 +56,10 @@ Remote scanner command-line flags and the TCP protocol are unchanged. For scanne
 
 ### Periodic scans
 
-Open the **Local Bluetooth adapter** card in **Devices** and set **Local scan interval [min]** and **Local scan duration [s]** to leave the Bluetooth adapter idle between scan windows. The first scan starts immediately. The duration must be shorter than the interval. An interval of `0` keeps continuous scanning. The scanner's connection indicator follows the active scan windows. On a standalone remote scanner, use `--scanInterval` and `--scanDuration`, both in seconds.
+Open the **Local Bluetooth adapter** card in **Bridges** and set **Local scan interval [min]** and **Local scan duration [s]** to leave the Bluetooth adapter idle between scan windows. The first scan starts immediately. The duration must be shorter than the interval. An interval of `0` keeps continuous scanning. The scanner's connection indicator follows the active scan windows. On a standalone remote scanner, use `--scanInterval` and `--scanDuration`, both in seconds.
 
 ### Running without Bluetooth hardware
-The Bluetooth adapter of the host is optional. Disable or remove the **Local Bluetooth adapter** card in **Devices** to run the adapter as a hub for remote scanners and other adapters. In this mode the Bluetooth driver is not loaded, so neither Bluetooth hardware, nor the `setcap` command above, nor host mode networking in Docker are needed.
+The Bluetooth adapter of the host is optional. Disable or remove the **Local Bluetooth adapter** card in **Bridges** to run the adapter as a hub for remote scanners and other adapters. In this mode the Bluetooth driver is not loaded, so neither Bluetooth hardware, nor the `setcap` command above, nor host mode networking in Docker are needed.
 
 If the option is enabled but the Bluetooth adapter cannot be used (no hardware, missing permissions, driver not installed), the adapter logs an error and keeps running, so it can still receive advertisements from other adapters.
 
@@ -68,7 +74,7 @@ sudo setcap cap_net_raw+eip $(eval readlink -f `which node`)
 node blerp.js --listenPort 8734 --hciDevice 0
 ```
 
-Open **Devices → Add device**, choose **Remote gateway**, and enter `host` or `host:port` (default port 8734). Several servers can be used at the same time, together with the Bluetooth adapter of the ioBroker host and with other adapters that deliver advertisements. Every server is a gateway of its own (`server:<host>:<port>`): a packet that several of them receive is decoded once, and when a server is unreachable the adapter tries again every 10 seconds.
+Open **Bridges → Add device**, choose **Remote gateway**, and enter `host` or `host:port` (default port 8734). Several servers can be used at the same time, together with the Bluetooth adapter of the ioBroker host and with other adapters that deliver advertisements. Every server is a gateway of its own (`server:<host>:<port>`): a packet that several of them receive is decoded once, and when a server is unreachable the adapter tries again every 10 seconds.
 
 Things to know:
 * A server serves one adapter instance at a time.
@@ -79,17 +85,21 @@ Things to know:
 
 Up to version 0.14 there was a single server (setting "Use remote server"), which disabled the Bluetooth adapter of the host. Such a configuration is moved to the new setting when the adapter starts, and the Bluetooth adapter of the host stays disabled.
 
-### Devices
+### Bridges
 
-In the `ble2` instance settings, the **Devices** tab embeds Device Manager. Select **Add device** and choose **Host Bluetooth adapter** or **Remote gateway**. Each configured scanner has its own card with its settings and a remove action. Gateways supplied by other adapters appear once they have sent a message to `ble2`. Configure those gateways in the adapter that supplies them.
+In the `ble2` instance settings, the **Bridges** tab embeds Device Manager. Select **Add device** and choose **Host Bluetooth adapter** or **Remote gateway**. Each configured scanner has its own card with its settings and a remove action. Gateways supplied by other adapters appear once they have sent a message to `ble2`. Configure those gateways in the adapter that supplies them.
 
 Use the switch on the **Local Bluetooth adapter** card to enable or disable host scanning. Each `ble2` instance can select one HCI adapter, listed by name and bus type, for example `hci0 (USB)`. Enter the HCI index manually if the adapter list is unavailable. An existing host card stays visible while disabled.
 
 For each phone running the Android BLE proxy demo app, tap **Copy setup for ble2** and paste the result into **Android gateway setup** when adding or editing a remote gateway. To set it up manually, use the **Remote scanner** address on port 8734, enable **Android PIN pairing**, and enter the phone's TLS certificate fingerprint and owner token. The adapter uses secure pairing port 8735 automatically. Saving gateway settings restarts the BLE adapter. [Android BLE proxy demo app](https://github.com/SimonFischer04/iobroker-ble-proxy-demoapp)
 
-From the Android gateway's card, choose **Pair thermometer** and enter its Bluetooth MAC address and six-digit PIN. The selected phone needs to have seen the thermometer during the last five minutes.
+From the Android gateway's card, choose **Pair Bluetooth device** and enter its Bluetooth MAC address and six-digit PIN. The selected phone needs to have seen the device during the last five minutes.
 
 The PIN travels over a certificate-pinned TLS connection on port 8735. The adapter keeps the PIN out of its saved configuration and states. Android may ask you to enter it in a system dialog, depending on the pairing mode.
+
+### Devices and map
+
+The **Devices** tab uses Device Manager to show saved BLE devices and devices heard in the past ten minutes. Open a card's details for the last sighting and readings from the bridges that received it. The **Bluetooth device map** displays each bridge as its own node. A line to a recorded device represents a recent advertisement received by that bridge. Enable **Show RSSI labels** to see each bridge's signal strength.
 
 ## Receiving advertisements from other adapters
 Other adapters can deliver the BLE advertisements they receive, e.g. from ESPHome Bluetooth proxies distributed in the house. They are handled exactly like the ones received by the local Bluetooth adapter: the same plugins, the same objects and states. The device ID is the MAC address in lowercase, no matter which receiver delivered the advertisement.
@@ -139,7 +149,7 @@ For a device that has not been observed, include the full `gatewayId` from `getG
 
 So far, only gateways of other adapters can connect, e.g. ESPHome Bluetooth proxies through ioBroker.esphome, not the Bluetooth adapter of the host or the remote scan servers.
 
-An adapter that provides such gateways announces them with `gateway:announce` (`{ protocol: "ble-gateway/1", gateways: [{ gatewayId, connect: true, freeSlots, slotLimit, features }] }`). `features` lists optional commands, so far `"writeSequence"`: `gatt:writeSequence` writes up to 64 values to one handle and reads it afterwards, the firmware update needs it. The providing adapter answers the `gatt:*` commands this adapter sends to it and reports ended connections and notifications with `gateway:connectionState` and `gateway:notification`. The details are in [`docs/spec-phase-2-gatt.md`](docs/spec-phase-2-gatt.md), part A, for `gatt:writeSequence` in [`docs/spec-phase-4-pvvx-ota.md`](docs/spec-phase-4-pvvx-ota.md), part A, and the types in `src/lib/gateway-protocol.ts`.
+An adapter that provides such gateways announces them with `gateway:announce` (`{ protocol: "ble-gateway/1", gateways: [{ gatewayId, connect: true, freeSlots, slotLimit, features }] }`). `features` lists optional commands, so far `"writeSequence"`: `gatt:writeSequence` writes up to 64 values to one handle and reads it afterwards. The providing adapter answers the `gatt:*` commands this adapter sends to it and reports ended connections and notifications with `gateway:connectionState` and `gateway:notification`. The details are in [`docs/spec-phase-2-gatt.md`](docs/spec-phase-2-gatt.md), part A, for `gatt:writeSequence` in [`docs/spec-phase-4-pvvx-ota.md`](docs/spec-phase-4-pvvx-ota.md), part A, and the types in `src/lib/gateway-protocol.ts`.
 
 ## Reading the Mi Flora battery level
 
@@ -231,32 +241,6 @@ when the device is seen again.
 
 LYWSD02 firmware stores the time zone as a whole-hour UTC offset.
 
-## Updating the firmware of pvvx thermometers
-Select the plugin **ATC1441 and PVVX** under **Active plugins**.
-The adapter can also install a newer [pvvx firmware](https://github.com/pvvx/ATC_MiThermometer) on the thermometers configured above, through a gateway. **A firmware update is done at your own risk.** According to pvvx, an interrupted update leaves the old firmware in place, but nobody can guarantee that for every device.
-
-* Once a day (setting **Check daily for new pvvx firmware**, on by default) and with the button `pvvx.checkFirmware`, the adapter looks up the newest firmware in [`firmware.json`](https://github.com/pvvx/ATC_MiThermometer/blob/master/firmware.json) of the pvvx repository on GitHub and shows it in `<mac>.pvvx.firmwareAvailable`. This needs the version and hardware ID from a time sync. Nothing is installed by this check.
-* `<mac>.pvvx.firmwareUpdate` installs it on one device, `pvvx.updateAll` on all devices with a newer firmware, one after the other.
-* Only the BLE firmware of pvvx for the hardware ID the device reports is installed, never the original firmware of the manufacturer, never an older or the same version, and no image over 128 KiB.
-
-Before an update the adapter checks:
-
-* a gateway that supports firmware updates receives the device (`features: ["writeSequence"]`, e.g. ESPHome Bluetooth proxies with a current ioBroker.esphome),
-* with at least −80 dBm,
-* the battery is at 40 % or more, read from `<mac>.battery`. The device must send its battery level, e.g. in the BTHome format.
-
-An update takes a few minutes. The states below `<mac>.pvvx`:
-
-| State | Content |
-|---|---|
-| `firmwareAvailable` | Newer version that can be installed, e.g. `6.0`. Empty if there is none |
-| `firmwareUpdate` | Button: installs it |
-| `firmwareProgress` | Progress in % |
-| `firmwareStatus` | `idle`, `queued`, `checking`, `transferring`, `verifying`, `done` or `failed` |
-| `firmwareError` | Empty after a successful update, otherwise `<CODE>: <message>`, e.g. `BATTERY_LOW: ...` |
-
-After the update the adapter connects again, checks the new version and sets the clock. A failed update is not repeated automatically. Devices with a PIN code are not supported.
-
 ## Reading and controlling a SkyRC MC3000 charging slot
 
 Select the plugin **SkyRC MC3000** under **Active plugins**.
@@ -282,8 +266,6 @@ For a standalone remote scanner, `npm run build:server` generates `bin/blerp.js`
 The admin interface is provided by ioBroker JSONConfig (`admin/jsonConfig.json`) and requires admin 7.8.20 or newer. The optional Bluetooth device map is built with the adapter. **Accept new devices** controls the live `options.allowNewDevices` state and resets after five minutes.
 
 Choose one or more entries from the **Active plugins** dropdown. Existing plugin settings are loaded automatically; the basic advertisement handler stays enabled even when no plugin is selected.
-
-Add a device's MAC address to **Presence tracking** to create a boolean `present` state for that recorded device. Each advertisement adds a point to a score. The score loses one point for each elapsed share of the decay time. Presence becomes true at the configured packet count and returns to false when the score reaches zero. The defaults are three packets and 60 seconds for a full score to decay.
 
 Run `npm run lint` to check the adapter, tests, and JavaScript helpers using the shared ioBroker ESLint configuration. Use `npm run lint -- --fix` to apply automatic fixes.
 
@@ -409,10 +391,14 @@ No `NPM_TOKEN` secret is needed. The deploy job has `id-token: write` for npm au
 * **BREAKING:** Require js-controller 7.2.2 or newer; update adapter-core and release tools, repository metadata, and Dependabot configuration.
 -->
 ### __WORK IN PROGRESS__
+* Run the Android gateway emulator test on changes to ble2 and to the Android app.
+* Configure presence tracking on individual Bluetooth device cards in **Devices**. Existing rules carry over, and changes apply without restarting the adapter.
+* Use Device Manager in **Bridges** and **Devices**, with each tab loading its own inventory. Draw each bridge and its own receptions in the map.
+* Use generic Bluetooth device names for Android pairing.
 * Update scanner connection status live in Device Manager and explain pairing failures that occur before Android requests a PIN.
 * Import the Android scanner address and pairing credentials together from the demo app.
 * **BREAKING:** Require admin 7.8.20 or newer for the embedded Device Manager.
-* Manage host Bluetooth and multiple remote scanners together in the **Devices** tab. Android gateway cards can pair thermometers using their own credentials.
+* Manage host Bluetooth and multiple remote scanners in Device Manager. Android gateway cards can pair Bluetooth devices using their own credentials.
 * Read Mi Flora battery levels through a connecting gateway.
 * Allow a named GATT gateway for devices that have not been observed.
 * Read calibrated Parrot Flower Power data through a connecting gateway.
@@ -435,7 +421,7 @@ No `NPM_TOKEN` secret is needed. The deploy job has `id-token: write` for npm au
 * The clock of pvvx thermometers can be set automatically through such gateways: at start, in an interval, after each change between summer and winter time and with a button. Firmware version, hardware ID and the deviation of the clock are shown
 * Set the Xiaomi LYWSD02 factory firmware clock and record its last successful sync.
 * Synchronize configured Xiaomi LYWSD02 clocks daily when a gateway sees them.
-* Newer pvvx firmware can be installed on the thermometers through gateways that support it (`gatt:writeSequence`), after checks of battery and signal. The newest version is looked up once a day
+* Keep pvvx firmware updates disabled in normal operation pending hardware validation.
 * Support encrypted BTHome v2 advertisements with per-device bindkeys.
 * Replace manual plugin names with a multi-select dropdown, preserving existing plugin settings.
 * Set brightness on the Yeelight Candela YLFW01YL through a Bluetooth gateway.

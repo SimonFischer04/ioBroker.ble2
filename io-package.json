@@ -148,6 +148,7 @@
 		"flowerPowerDevices": "",
 		"cyclingPowerDevices": "",
 		"pvvxSyncInterval": 24,
+		"pvvxFirmwareUpdate": false,
 		"pvvxFirmwareCheck": true,
 		"pvvxFirmwareUrl": "https://raw.githubusercontent.com/pvvx/ATC_MiThermometer/master/"
 	},

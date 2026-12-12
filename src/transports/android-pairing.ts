@@ -33,7 +33,7 @@ const PIN_DELIVERIES = [
 
 /** Diagnostic result of the Android bonding attempt. */
 export interface AndroidPairingResult {
-	/** The canonical MAC address of the thermometer. */
+	/** The canonical MAC address of the Bluetooth device. */
 	address: string;
 	/** The final bond state reported by Android. */
 	state: string;
@@ -165,8 +165,8 @@ export function describeAndroidPairing(result: AndroidPairingResult): string {
 	const { state, pinDelivery, pairingVariant } = result;
 	if (state === "bonded" || state === "already_bonded") {
 		return state === "already_bonded"
-			? "Thermometer already paired."
-			: "Thermometer paired.";
+			? "Bluetooth device already paired."
+			: "Bluetooth device paired.";
 	}
 	if (
 		pinDelivery === "system_dialog" ||
@@ -175,7 +175,7 @@ export function describeAndroidPairing(result: AndroidPairingResult): string {
 		return "Android requires the PIN in its system pairing dialog.";
 	}
 	if (state === "not_bonded" && pinDelivery === "not_requested") {
-		return "Android ended pairing before asking for a PIN. Check that the thermometer is in range and available for a Bluetooth connection.";
+		return "Android ended pairing before asking for a PIN. Check that the device is in range and available for a Bluetooth connection.";
 	}
 	return `Pairing ended with ${state} (PIN ${pinDelivery}, variant ${pairingVariant ?? "unknown"}).`;
 }
@@ -269,7 +269,7 @@ function parseResponse(address: string, value: unknown): AndroidPairingResult {
 	if (reply.ok === false && reply.error === "device_not_seen") {
 		throw new GatewayError(
 			"NO_GATEWAY",
-			"The Android gateway has not seen this thermometer recently.",
+			"The Android gateway has not seen this Bluetooth device recently.",
 		);
 	}
 	if (

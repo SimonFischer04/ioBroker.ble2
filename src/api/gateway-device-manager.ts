@@ -249,8 +249,8 @@ export class GatewayDeviceManager extends DeviceManagement {
 			device.actions?.push({
 				id: "pair",
 				icon: "pair",
-				title: "Pair thermometer",
-				handler: (id, context) => this.pairThermometer(id, context),
+				title: "Pair Bluetooth device",
+				handler: (id, context) => this.pairDevice(id, context),
 			});
 		}
 		return device;
@@ -471,19 +471,22 @@ export class GatewayDeviceManager extends DeviceManagement {
 		return persisted;
 	}
 
-	private async pairThermometer(
+	private async pairDevice(
 		gatewayId: string,
 		context: ActionContext,
 	): Promise<{ refresh: DeviceRefresh }> {
 		const form = await context.showForm(PAIRING_FORM, {
-			title: "Pair thermometer",
+			title: "Pair Bluetooth device",
 		});
 		if (!form) {
 			return { refresh: "none" };
 		}
-		const progress = await context.openProgress("Pairing thermometer", {
-			indeterminate: true,
-		});
+		const progress = await context.openProgress(
+			"Pairing Bluetooth device",
+			{
+				indeterminate: true,
+			},
+		);
 		let status: string;
 		try {
 			status = describeAndroidPairing(

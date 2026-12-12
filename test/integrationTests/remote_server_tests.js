@@ -164,6 +164,22 @@ exports.runTests = function (suite) {
 				gatewayId(og),
 				gatewayId(keller),
 			]);
+			const { result: topology } = await sendToAdapter(
+				harness,
+				"getBluetoothTopology",
+				{},
+			);
+			expect(topology.bridges.map(({ id }) => id).sort()).to.deep.equal(
+				[gatewayId(og), gatewayId(keller)].sort(),
+			);
+			expect(
+				topology.devices
+					.find(({ address }) => address === DEVICE)
+					.gateways.map(({ id, rssi }) => [id, rssi]),
+			).to.deep.equal([
+				[gatewayId(og), -55],
+				[gatewayId(keller), -80],
+			]);
 		});
 
 		it("only handles advertisements of the monitored services", async function () {
