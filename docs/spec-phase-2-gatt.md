@@ -35,7 +35,7 @@ Baue nichts davon, auch nicht „schon mal vorbereitend“:
 
 - Geräte-Driver (pvvx-Zeitsync, Firmware-Update). Das sind Phase 3 und 4.
 - `gatt:writeSequence` (Phase 4).
-- Lesen und Schreiben von Descriptors als eigene Befehle.
+- Lesen und Schreiben von Descriptors als eigene Befehle. (Nachtrag: `gatt:writeDescriptor` kam später für den CCCD dazu, siehe A2.)
 - Eine Session-API für andere Adapter mit `connect`/`disconnect` und Leases (Phase 5). In Phase 2 gibt es nur die drei Einzelbefehle aus B7.
 - GATT über den lokalen Bluetooth-Adapter (`noble`). Das lokale Gateway kann in Phase 2 keine Verbindungen.
 - Änderungen an den Decoder-Plugins und an der Admin-UI.
@@ -93,15 +93,17 @@ Regeln für `gateway:connectionState`:
 | `gatt:read` | `GattReadRequest` | `GattReadResult` | 10 s |
 | `gatt:write` | `GattWriteRequest` | `{}` | 10 s |
 | `gatt:subscribe` | `GattSubscribeRequest` | `{}` | 10 s |
+| `gatt:writeDescriptor` | `GattWriteDescriptorRequest` | `{}` | 10 s |
 
 Regeln:
 
 1. Alle Befehle außer `gatt:connect` setzen eine offene Verbindung voraus. Ohne sie antwortet der Lieferant mit `NOT_CONNECTED`.
-2. `gatt:subscribe` schaltet Notifications (oder Indications) für eine Characteristic ein. Der Lieferant ist dafür zuständig, dass sie wirklich ankommen, also auch für den CCCD-Descriptor, falls sein Gateway das verlangt. Ausschalten gibt es nicht, das Abo endet mit der Verbindung.
+2. `gatt:subscribe` lässt das Gateway die Notifications (oder Indications) einer Characteristic weiterleiten. Den CCCD-Descriptor (`00002902-…`) des Geräts schreibt der Lieferant dabei **nicht**: Das macht `ble` danach selbst mit `gatt:writeDescriptor` (`01 00` für Notifications, `02 00` für Indications), falls die Characteristic einen hat. Ausschalten gibt es nicht, das Abo endet mit der Verbindung. (Geändert nach Phase 4: Bis dahin schrieb der Lieferant den CCCD. Bluetooth-Wissen gehört nach `ble`, der Lieferant reicht nur durch.)
 3. `gatt:write` mit `withResponse: false` wird beantwortet, sobald der Schreibbefehl ans Gateway abgeschickt ist.
 4. Daten (`data`) sind immer Base64.
 5. UUIDs in `GattGetServicesResult` sind immer kanonisch (siehe Abschnitt 2).
 6. `epoch` in `gatt:connect`: Der Lieferant merkt sich den zuletzt gesehenen Wert. Sieht er einen anderen Wert als den gemerkten, wurde `ble` neu gestartet. Dann trennt er zuerst alle Verbindungen, die er für `ble` offen hat, und bearbeitet erst danach die Anfrage. Dasselbe gilt für `epoch` aus der Antwort auf `gateway:announce`.
+7. `gatt:writeDescriptor` schreibt den Wert auf das Handle eines Descriptors und antwortet erst, wenn das Gateway den Schreibvorgang bestätigt hat.
 
 ### A3. Fehlercodes
 
@@ -770,7 +772,7 @@ Geprüft an `@2colors/esphome-native-api` 1.3.6. Halte dich daran, die Methoden 
 
 5. `address` ist in der API eine Zahl: `parseInt("a4c138123456", 16)`. Für die Rückrichtung gibt es `macFromAddress()` in `bleForwarder.ts`.
 6. Feature-Flags in `deviceInfo.bluetoothProxyFeatureFlags`: Bit 1 (`1 << 1`) = der Proxy kann Verbindungen aufbauen. Bit 5 (`1 << 5`) = Raw-Advertisements (schon in `bleForwarder.ts`).
-7. **Nicht an Hardware geprüft:** Bei Verbindungen vom Typ V3 muss der Client nach dem `BluetoothGATTNotifyRequest` selbst den CCCD-Descriptor (`00002902-…`) der Characteristic schreiben, so macht es die Referenz `bleak-esphome` (`client.py`, `start_notify`). Setze das wie in C3 beschrieben um und vermerke im Abschlussbericht, dass es mit einem echten ESP32 zu prüfen ist.
+7. **Nicht an Hardware geprüft:** (Nachtrag: Den CCCD schreibt inzwischen `ble` mit `gatt:writeDescriptor`, siehe A2 Regel 2; der Lieferant führt nur noch `BluetoothGATTWriteDescriptorRequest` aus.) Bei Verbindungen vom Typ V3 muss der Client nach dem `BluetoothGATTNotifyRequest` selbst den CCCD-Descriptor (`00002902-…`) der Characteristic schreiben, so macht es die Referenz `bleak-esphome` (`client.py`, `start_notify`). Setze das wie in C3 beschrieben um und vermerke im Abschlussbericht, dass es mit einem echten ESP32 zu prüfen ist.
 
 Ergänze `src/lib/esphome-native-api.d.ts` um die Typen, die du dafür brauchst (`Connection.sendMessage`, `Connection.on` für `message.*`, das Modul `…/lib/utils/messages`). Kein `any` in `src/` außerhalb dieser Datei.
 
@@ -856,7 +858,8 @@ Sie registriert die Listener, **bevor** sie sendet, und entfernt sie in jedem Fa
 | `gatt:getServices` | Senden. Alle `BluetoothGATTGetServicesResponse` mit derselben Adresse sammeln, bis `BluetoothGATTGetServicesDoneResponse` mit derselben Adresse kommt, 10 s. In `GattServiceInfo[]` umwandeln (UUIDs nach C0 Punkt 3), am Zustand der Verbindung merken, antworten. |
 | `gatt:read` | Senden, auf `BluetoothGATTReadResponse` mit Adresse und Handle warten, 8 s → `{ data }` unverändert. |
 | `gatt:write` | `withResponse: true`: senden, auf `BluetoothGATTWriteResponse` mit Adresse und Handle warten, 8 s → `{}`. `withResponse: false`: senden und sofort `{}` antworten. |
-| `gatt:subscribe` | 1. Sind die Services dieser Verbindung noch nicht gemerkt, zuerst wie bei `gatt:getServices` holen. 2. Notify senden, auf `BluetoothGATTNotifyResponse` mit Adresse und Handle warten, 8 s. 3. Die Characteristic mit diesem Handle suchen. Hat sie einen Descriptor mit der UUID `00002902-0000-1000-8000-00805f9b34fb`: Descriptor schreiben mit den Bytes `[1, 0]`, wenn `properties & 0x10`, sonst `[2, 0]`. Nicht auf Antwort warten. Kein solcher Descriptor: nichts schreiben. 4. `{}` antworten. |
+| `gatt:subscribe` | Notify senden, auf `BluetoothGATTNotifyResponse` mit Adresse und Handle warten, 8 s, dann `{}` antworten. Den CCCD **nicht** schreiben, das macht `ble` mit `gatt:writeDescriptor` (geändert nach Phase 4). |
+| `gatt:writeDescriptor` | `BluetoothGATTWriteDescriptorRequest([address, handle, bytes])` senden, auf `BluetoothGATTWriteResponse` mit Adresse und Handle warten, 8 s, dann `{}` antworten. |
 
 Die Zeiten sind bewusst kürzer als die Timeouts in `ble` (Teil A2), damit `ble` die genauere Fehlermeldung des Lieferanten bekommt.
 

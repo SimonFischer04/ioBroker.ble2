@@ -6,6 +6,14 @@ import type {
 import { normalizeUuid } from "../lib/uuid";
 import type { GattLink } from "./gatt-link";
 
+/** Client Characteristic Configuration Descriptor: switches notifications and indications on */
+const CCCD_UUID = "00002902-0000-1000-8000-00805f9b34fb";
+const PROPERTY_NOTIFY = 0x10;
+const PROPERTY_INDICATE = 0x20;
+/** CCCD values, little endian: bit 0 notifications, bit 1 indications */
+const CCCD_NOTIFY = Buffer.from([0x01, 0x00]);
+const CCCD_INDICATE = Buffer.from([0x02, 0x00]);
+
 /**
  * The use of a link by one job, from connecting to disconnecting. Works with UUIDs instead of
  * handles and does not tell which gateway the connection goes through.
@@ -155,7 +163,8 @@ export class GattSession {
 	}
 
 	/**
-	 * Enables notifications of a characteristic
+	 * Enables notifications of a characteristic, or indications if it only has those: the gateway
+	 * delivers them, and the CCCD of the device is switched on, if the characteristic has one
 	 *
 	 * @param service UUID of the service
 	 * @param characteristic UUID of the characteristic
@@ -166,12 +175,32 @@ export class GattSession {
 		characteristic: string,
 		listener: (data: Buffer) => void,
 	): Promise<void> {
-		const { handle } = await this.findCharacteristic(
-			service,
-			characteristic,
-		);
+		const { handle, properties, descriptors } =
+			await this.findCharacteristic(service, characteristic);
 		this.ensureOpen();
-		return this.link.subscribe(handle, listener);
+		// The listener only gets notifications while the subscription stands: a failed CCCD write ends it
+		let active = true;
+		await this.link.subscribe(handle, (data) => {
+			if (active) {
+				listener(data);
+			}
+		});
+		const cccd = descriptors.find(({ uuid }) => uuid === CCCD_UUID);
+		const value =
+			properties & PROPERTY_NOTIFY
+				? CCCD_NOTIFY
+				: properties & PROPERTY_INDICATE
+					? CCCD_INDICATE
+					: undefined;
+		if (cccd && value) {
+			try {
+				this.ensureOpen();
+				await this.link.writeDescriptor(cccd.handle, value);
+			} catch (e) {
+				active = false;
+				throw e;
+			}
+		}
 	}
 
 	/** Ends the connection. Can be called several times. */
