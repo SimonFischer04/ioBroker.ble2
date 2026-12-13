@@ -48,4 +48,14 @@ describe("lib/value-writer => ValueWriter", () => {
 		expect(writes).to.have.lengthOf(3);
 		expect(writes[2]).to.equal("set ble.0.dev.battery=99");
 	});
+
+	it("writes an event every time, even with the same value", async () => {
+		await writer.write("ble.0.dev.button", "press", true);
+		now += 1000;
+		await writer.write("ble.0.dev.button", "press", true);
+		expect(writes).to.deep.equal([
+			"set ble.0.dev.button=press",
+			"set ble.0.dev.button=press",
+		]);
+	});
 });

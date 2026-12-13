@@ -134,6 +134,46 @@ exports.runTests = function (suite) {
 				);
 			});
 
+			it("writes a repeated button press once and the next press again", async function () {
+				this.timeout(30000);
+				const address = "a4:c1:38:12:34:aa";
+				const id = `${NAMESPACE}.${address}.button`;
+				const press = (packetId) =>
+					deliver(harness, GATEWAY, [
+						{
+							address,
+							data: buildAdvertisement(
+								[AD.flags, "06"],
+								[
+									AD.serviceData16,
+									`d2fc40${`00${packetId}`}3a01`,
+								],
+							),
+						},
+					]);
+
+				await press("01");
+				await waitForValue(harness, `${address}.button`, "press");
+				const first = await harness.states.getStateAsync(id);
+
+				// The device sends each packet several times
+				await press("01");
+				await press("01");
+				await delay(500);
+				expect((await harness.states.getStateAsync(id))?.ts).to.equal(
+					first?.ts,
+				);
+
+				// The next press has the same value but a new packet ID
+				await press("02");
+				await waitFor(
+					async () =>
+						(await harness.states.getStateAsync(id))?.ts !==
+						first?.ts,
+					"the second press to be written",
+				);
+			});
+
 			it("shows every raw manufacturer block for an unhandled device", async function () {
 				this.timeout(30000);
 				const address = "aa:bb:cc:dd:55:02";

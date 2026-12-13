@@ -32,11 +32,16 @@ export class ValueWriter {
 	 *
 	 * @param id Full ID of the state
 	 * @param value The decoded value
+	 * @param always Write even an unchanged value, e.g. for an event like a button press
 	 */
-	public async write(id: string, value: Value): Promise<void> {
+	public async write(
+		id: string,
+		value: Value,
+		always = false,
+	): Promise<void> {
 		const now = this.now();
 		const last = this.written.get(id);
-		if (last === undefined || now - last >= VALUE_REFRESH_MS) {
+		if (always || last === undefined || now - last >= VALUE_REFRESH_MS) {
 			await this.target.setStateAsync(id, value, true);
 			this.written.set(id, now);
 			return;

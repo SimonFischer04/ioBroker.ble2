@@ -142,7 +142,11 @@ export class AdvertisementProcessor {
 		}, 15_000);
 	}
 
-	/** Forgets a suggestion when the device's RSSI object has been created. */
+	/**
+	 * Forgets a suggestion when the device's RSSI object has been created.
+	 *
+	 * @param id
+	 */
 	public observeObject(id: string): void {
 		const prefix = `${_.adapter.namespace}.`;
 		if (id.startsWith(prefix) && id.endsWith(".rssi")) {
@@ -409,6 +413,7 @@ export class AdvertisementProcessor {
 		const context = plugin.createContext(peripheral);
 		const objects = plugin.defineObjects(context);
 		const values = plugin.getValues(context);
+		const eventIds = new Set(plugin.getEventIds?.(context) ?? []);
 
 		// We can't do anything without objects
 		if (objects == null) {
@@ -440,6 +445,7 @@ export class AdvertisementProcessor {
 			}
 			// eslint-disable-next-line prefer-const
 			for (let [stateId, value] of entries(values)) {
+				const isEvent = eventIds.has(stateId);
 				// Fix special chars
 				stateId = stateId.replace(/[()]+/g, "").replace(" ", "_");
 				// set the value if there's an object for the state
@@ -449,7 +455,11 @@ export class AdvertisementProcessor {
 						log.debug(`setting state ${iobStateId}`);
 					}
 					this.valueWriter ??= new ValueWriter(_.adapter);
-					await this.valueWriter.write(iobStateId, value ?? null);
+					await this.valueWriter.write(
+						iobStateId,
+						value ?? null,
+						isEvent,
+					);
 				} else {
 					_.adapter.log.warn(
 						`skipping state ${iobStateId} because the object does not exist`,
