@@ -41,6 +41,63 @@ describe("SwitchBot Meter advertisements", () => {
 		});
 	});
 
+	it("reads a packet with only the manufacturer data once the service data identified a meter", () => {
+		const address = "aa:bb:cc:00:00:01";
+		const climate = {
+			advertisement: {
+				serviceData: [],
+				manufacturerData: Buffer.from(
+					"69091122334455660000079638",
+					"hex",
+				),
+			},
+			address,
+		} as unknown as PeripheralInfo;
+		// The model is unknown before the service data arrived
+		expect(plugin.isHandling(climate)).to.be.false;
+
+		const service = {
+			...peripheral("fd3d", "690063"),
+			address,
+		};
+		expect(plugin.createContext(service)).to.deep.equal({ battery: 99 });
+
+		expect(plugin.isHandling(climate)).to.be.true;
+		// The battery is not in the manufacturer data and not carried over
+		expect(plugin.createContext(climate)).to.deep.equal({
+			temperature: 22.7,
+			humidity: 56,
+		});
+	});
+
+	it("does not read the manufacturer data of a device that is no meter", () => {
+		const address = "aa:bb:cc:00:00:02";
+		const meter = {
+			...peripheral("fd3d", "690063"),
+			address,
+		};
+		const bot = {
+			...peripheral("fd3d", "48d064"),
+			address,
+		};
+		const climate = {
+			advertisement: {
+				manufacturerData: Buffer.from(
+					"69091122334455660000079638",
+					"hex",
+				),
+			},
+			address,
+		} as unknown as PeripheralInfo;
+		plugin.createContext(meter);
+		plugin.isHandling(bot);
+		expect(plugin.isHandling(climate)).to.be.false;
+	});
+
+	it("includes SwitchBot manufacturer data in the scan filter", () => {
+		expect(plugin.manufacturerIds).to.deep.equal([0x0969]);
+	});
+
 	it("ignores non-meter models and incomplete service headers", () => {
 		expect(plugin.isHandling(peripheral("fd3d", "630064048b44"))).to.be
 			.false;

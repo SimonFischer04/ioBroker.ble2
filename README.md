@@ -393,6 +393,7 @@ No `NPM_TOKEN` secret is needed. The deploy job has `id-token: write` for npm au
 -->
 ### __WORK IN PROGRESS__
 * Combine advertisement and scan response from external gateways the way the local controller does, so devices behind a Bluetooth proxy get their name.
+* Read SwitchBot meters whose temperature and humidity a Bluetooth proxy delivers without the service data, e.g. the Meter Plus.
 * Keep the actual last reception time after RSSI expires, preserve presence rules when resetting their state fails, and fit the Bluetooth map after its device inventory loads.
 * Run the Android gateway emulator test on changes to ble2 and to the Android app.
 * Configure presence tracking on individual Bluetooth device cards in **Devices**. Existing rules carry over, and changes apply without restarting the adapter.
