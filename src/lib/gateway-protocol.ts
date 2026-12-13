@@ -71,7 +71,9 @@ export interface GatewayAdvertisement {
 	rssi: number;
 	/**
 	 * The raw payload of the advertisement, base64 encoded: the AD structures as they were received,
-	 * optionally followed by those of the scan response.
+	 * optionally followed by those of the scan response. Advertisement and scan response may also
+	 * be sent as separate items: the adapter remembers name, transmit power and service UUIDs per
+	 * device and adds them to later items, as noble does for the local controller.
 	 */
 	data: string;
 	/** Whether the device accepts connections, if the gateway knows */

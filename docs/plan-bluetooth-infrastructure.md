@@ -224,6 +224,7 @@ Mehr muss ein passives Gateway nicht können.
 
 - **Keine Anmeldung.** `ble` legt ein unbekanntes Gateway beim ersten Paket an. Die ID ist `<absender>:<gatewayId>`, zum Beispiel `esphome.0:proxy-og`.
 - **Bündelung.** Pro Gateway kommt höchstens ca. alle 250 ms ein Aufruf.
+- **Scan-Response.** `data` darf Advertisement und Scan-Response hintereinander enthalten, beide dürfen aber auch als getrennte Einträge kommen. `ble` merkt sich pro Gerät Name, Sendeleistung und Service-UUIDs und ergänzt sie in späteren Paketen, so wie noble es beim lokalen Controller tut. Service- und Herstellerdaten bleiben pro Paket, wie sie ankommen.
 - **Offline-Erkennung.** Ein Gateway gilt als offline, wenn 60 s lang nichts kommt oder `system.adapter.<absender>.alive` auf false geht.
 - **Der Absender prüft nicht, ob `ble` läuft.** Er schickt die Pakete einfach ab, sobald die Weiterleitung konfiguriert ist. Läuft `ble` gerade nicht, gehen sie verloren. Das schadet nicht, weil die Sensoren ohnehin alle paar Sekunden neu senden. Ohne konfigurierte Weiterleitung ändert sich am Verhalten von `esphome` nichts.
 

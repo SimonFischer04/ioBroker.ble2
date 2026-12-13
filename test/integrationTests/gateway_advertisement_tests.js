@@ -92,6 +92,48 @@ exports.runTests = function (suite) {
 				await waitForValue(harness, `${address}.temperature`, 25.7);
 			});
 
+			it("names the device after the scan response the proxy delivered separately", async function () {
+				this.timeout(30000);
+				const address = "a4:c1:38:12:34:99";
+				const name = "ATC_123499";
+				const deviceName = async () => {
+					const object = await harness.objects.getObjectAsync(
+						`${NAMESPACE}.${address}`,
+					);
+					return object?.common?.name;
+				};
+
+				// The advertisement carries the measurement but no name
+				await deliver(harness, GATEWAY, [
+					{ address, data: PACKETS.bthomeThermometer },
+				]);
+				await waitForValue(harness, `${address}.temperature`, 25);
+				expect(await deviceName()).to.not.equal(name);
+
+				// The scan response carries only the name, it has nothing to decode
+				await deliver(harness, GATEWAY, [
+					{
+						address,
+						data: buildAdvertisement(
+							[
+								AD.completeName,
+								Buffer.from(name).toString("hex"),
+							],
+							[AD.completeServices16, "d2fc"],
+						),
+					},
+				]);
+				// The next measurement brings the name along, as with the local controller
+				await deliver(harness, GATEWAY, [
+					{ address, data: PACKETS.bthomeThermometerNext },
+				]);
+				await waitForValue(harness, `${address}.temperature`, 25.5);
+				await waitFor(
+					async () => (await deviceName()) === name,
+					"the device object to be named after the scan response",
+				);
+			});
+
 			it("shows every raw manufacturer block for an unhandled device", async function () {
 				this.timeout(30000);
 				const address = "aa:bb:cc:dd:55:02";

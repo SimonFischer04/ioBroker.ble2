@@ -1,5 +1,6 @@
 import type { GattLinkProvider } from "../connections/gatt-link";
 import { parseAdvertisementData } from "../lib/ad-parser";
+import { AdvertisementMerger } from "../lib/advertisement-merger";
 import { normalizeAddress, type PeripheralInfo } from "../lib/advertisement";
 import { decodeBase64 } from "../lib/base64";
 import { GatewayError } from "../lib/gateway-error";
@@ -260,6 +261,8 @@ export class RemoteGatewayTransport implements Transport, GattLinkProvider {
 	private readonly requestSender: RequestSender;
 	/** Open links by "<full gateway ID>|<address>" */
 	private readonly links = new Map<string, RemoteGattLink>();
+	/** Gateways deliver advertisement and scan response separately, noble combines them */
+	private readonly merger = new AdvertisementMerger();
 
 	/** Required by Transport; other adapters push their advertisements on their own */
 	public start(): void {
@@ -432,7 +435,7 @@ export class RemoteGatewayTransport implements Transport, GattLinkProvider {
 			parsed.peripherals.length,
 		);
 		for (const peripheral of parsed.peripherals) {
-			this.ctx.onAdvertisement(peripheral);
+			this.ctx.onAdvertisement(this.merger.merge(peripheral));
 		}
 
 		return {

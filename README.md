@@ -123,6 +123,7 @@ const response = await adapter.sendToAsync("ble2.0", "gateway:advertisements", {
 ```
 
 * There is no registration. A gateway is created with the first message, its ID is `<sender>:<gatewayId>`, e.g. `esphome.0:proxy-og`.
+* `data` may contain the advertisement followed by the scan response, or both may arrive as separate items. The adapter remembers name, transmit power and service UUIDs per device and adds them to later items, like noble does for the local adapter. Service and manufacturer data are always taken from the item itself.
 * Deliver the advertisements in batches (at most 500 per message), a few times per second at most.
 * A gateway is offline when it delivered nothing for 60 seconds, or when the delivering instance is stopped. An empty batch is enough to keep it online.
 * When several gateways receive the same packet, it is decoded once. The `rssi` state of a device is the signal strength measured by the gateway that receives it best.
@@ -391,6 +392,7 @@ No `NPM_TOKEN` secret is needed. The deploy job has `id-token: write` for npm au
 * **BREAKING:** Require js-controller 7.2.2 or newer; update adapter-core and release tools, repository metadata, and Dependabot configuration.
 -->
 ### __WORK IN PROGRESS__
+* Combine advertisement and scan response from external gateways the way the local controller does, so devices behind a Bluetooth proxy get their name.
 * Keep the actual last reception time after RSSI expires, preserve presence rules when resetting their state fails, and fit the Bluetooth map after its device inventory loads.
 * Run the Android gateway emulator test on changes to ble2 and to the Android app.
 * Configure presence tracking on individual Bluetooth device cards in **Devices**. Existing rules carry over, and changes apply without restarting the adapter.
