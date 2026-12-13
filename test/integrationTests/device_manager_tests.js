@@ -203,7 +203,8 @@ exports.runTests = function (suite) {
 			expect(imported.native.rules).to.deep.equal([
 				{ address: legacy, packets: 1, absenceSeconds: 60 },
 			]);
-			await advertise(discovered);
+			// A different packet than the next ones: the same packet within a second is a repeat
+			await advertise(discovered, PACKETS.bthomeThermometerLowBattery);
 			const cards = await send("loadDevices");
 			expect(cards.add.map(({ id }) => id)).to.have.members([
 				legacy,

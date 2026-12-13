@@ -29,32 +29,42 @@ interface BTHomeDevice extends BTHomeCredentials {
 const devices = new Map<string, BTHomeDevice>();
 
 /**
- * The last packet of each device, by normalized MAC.
+ * The packet ID and time of the last packet handled per device, by normalized MAC.
  *
  * A BTHome device sends each packet several times so it arrives more reliably, and gives new data
- * a new packet ID. The BTHome specification asks receivers to skip a packet with the same packet
- * ID as the previous one; Home Assistant's BTHome integration does that as well. The payload is
- * compared too, so a firmware that does not change the packet ID still gets its new values through.
+ * a new packet ID. The BTHome specification asks receivers to skip a packet whose packet ID is the
+ * same as the previous one. This follows Home Assistant's parser (bthome-ble,
+ * BTHomeBluetoothDeviceData._skip_old_or_duplicated_advertisement):
+ * - a packet with the same or an older packet ID is skipped, so a copy a proxy delivers late does
+ *   not bring an old value back. Newer means up to 63 ahead, the ID rolls over from 255 to 0.
+ * - more than 4 s after the last handled packet, any packet ID is accepted. A device that restarts
+ *   begins again at a low ID, and repeats of one packet arrive within a few seconds.
  */
-const lastPackets = new Map<string, { id: number; payload: string }>();
+const lastPackets = new Map<string, { id: number; at: number }>();
+/** Repeats of one packet arrive within this time */
+const REPEAT_WINDOW_MS = 4000;
+/** A packet ID up to this far ahead of the previous one is a newer packet */
+const MAX_PACKET_ID_STEP = 63;
 /** Most devices whose last packet is remembered */
 const MAX_REMEMBERED_PACKETS = 4096;
 
 /**
- * Whether the packet repeats the previous one of the device, and remembers it if not
+ * Whether the packet is a repeat or an older packet of the device, and remembers it if not
  *
  * @param mac Normalized MAC address of the device
  * @param packetId Packet ID of the received packet
- * @param payload The service data of the packet, as received
+ * @param now Current time in ms
  */
-function isRepeat(mac: string, packetId: number, payload: Buffer): boolean {
+function isOldOrRepeated(mac: string, packetId: number, now: number): boolean {
 	const last = lastPackets.get(mac);
-	const hex = payload.toString("hex");
-	if (last && last.id === packetId && last.payload === hex) {
-		return true;
+	if (last && now - last.at <= REPEAT_WINDOW_MS) {
+		const step = (packetId - last.id + 256) % 256;
+		if (step === 0 || step > MAX_PACKET_ID_STEP) {
+			return true;
+		}
 	}
 	lastPackets.delete(mac);
-	lastPackets.set(mac, { id: packetId, payload: hex });
+	lastPackets.set(mac, { id: packetId, at: now });
 	if (lastPackets.size > MAX_REMEMBERED_PACKETS) {
 		const oldest = lastPackets.keys().next();
 		if (!oldest.done) {
@@ -160,10 +170,10 @@ const plugin: Plugin<BTHomeContext> = {
 		if (
 			advertisement.packetId !== undefined &&
 			mac &&
-			isRepeat(mac, advertisement.packetId, data)
+			isOldOrRepeated(mac, advertisement.packetId, Date.now())
 		) {
 			_.adapter.log.debug(
-				`bthome >> skipped repeated packet ${advertisement.packetId} from ${peripheral.address}`,
+				`bthome >> skipped repeated or older packet ${advertisement.packetId} from ${peripheral.address}`,
 			);
 			return;
 		}

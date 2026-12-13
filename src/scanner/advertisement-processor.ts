@@ -306,14 +306,12 @@ export class AdvertisementProcessor {
 			}
 		}
 
-		// Remember which gateway receives the device how well. When several gateways
-		// receive the same packet, only the first copy is handled.
+		// Remember which gateway receives the device how well. The same packet is handled once
+		// per dedupe window, whether several gateways receive it or the device repeats it.
 		const observation = this.devices.observe(peripheral);
 		if (observation.duplicate) {
 			if (debugTraffic) {
-				log.debug(
-					"  skipped, another gateway already delivered this packet",
-				);
+				log.debug("  skipped, the same packet was handled just before");
 			}
 			if (peripheral.gatewayId) {
 				this.gateways.recordDuplicate(peripheral.gatewayId);

@@ -163,12 +163,37 @@ describe("BTHome packet ID", () => {
 		expect(context("40000a02ca09")).to.be.undefined;
 	});
 
-	it("passes new values of a firmware that keeps the packet ID", () => {
-		expect(context("40000b02ca09")).to.exist;
-		// Same packet ID, different temperature
-		expect(
-			plugin.getValues(context("40000b02cb09"))!.temperature,
-		).to.be.closeTo(25.07, 0.000001);
+	describe("timing and order, as in Home Assistant", () => {
+		const realNow = Date.now;
+		let now: number;
+		beforeEach(() => {
+			now = 1790000000000;
+			Date.now = () => now;
+		});
+		afterEach(() => {
+			Date.now = realNow;
+		});
+
+		it("skips an older packet a proxy delivers late", () => {
+			expect(context("40001402ca09")).to.exist;
+			now += 100;
+			// Packet ID 0x13 is older than 0x14
+			expect(context("40001302cb09")).to.be.undefined;
+		});
+
+		it("accepts the next packet IDs across the rollover from 255 to 0", () => {
+			expect(context("4000fe02ca09")).to.exist;
+			now += 100;
+			expect(context("40000102ca09")).to.exist;
+		});
+
+		it("accepts any packet ID more than 4 s after the last packet, e.g. after a restart", () => {
+			expect(context("40005002ca09")).to.exist;
+			now += 4000;
+			expect(context("40005002ca09")).to.be.undefined;
+			now += 4001;
+			expect(context("40000002ca09")).to.exist;
+		});
 	});
 
 	it("passes every packet without a packet ID", () => {
