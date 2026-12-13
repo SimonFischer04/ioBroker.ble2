@@ -14,6 +14,7 @@ Dieses Dokument beschreibt **Architektur und Entscheidungen**. Es ist keine Arbe
 | `docs/pvvx-protocol.md` | Protokoll der pvvx-Firmware für Zeit, Version und Firmware-Update, mit Testvektoren. Grundlage für Phase 3 und 4 |
 | `docs/spec-phase-3-pvvx-time.md` | Verbindliche Umsetzung von Phase 3 |
 | `docs/spec-phase-4-pvvx-ota.md` | Verbindliche Umsetzung von Phase 4, für beide Repos |
+| `docs/plan-ble-gateway.md` | Zielbild: Empfang und Empfänger wandern nach `ioBroker.ble-gateway`, `ble` behält Decoder und Objekte. Aufgabenteilung, Scan-Response, Duplikate, offene Punkte |
 
 | Phase | Stand | Spezifikation |
 |---|---|---|
