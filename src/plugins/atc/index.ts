@@ -1,5 +1,6 @@
 import type { PeripheralInfo } from "../../lib/scanProcessInterface";
 import { getServiceData, type Plugin } from "../plugin";
+import { PacketCounters } from "../lib/packet-counter";
 import { startPvvx } from "./pvvx";
 
 const service = "181a";
@@ -61,25 +62,49 @@ const stateDefinitions = {
 	},
 };
 
+/**
+ * Repeats of a measurement are skipped by the counter in the frame (byte 12 in the ATC1441
+ * format, byte 13 in the PVVX custom format), see PacketCounters
+ */
+const frameCounters = new PacketCounters(8);
+
+function readNewAtc(peripheral: PeripheralInfo): AtcReading | undefined {
+	const reading = readAtc(peripheral);
+	const data = getServiceData(peripheral, service);
+	if (!reading || !data) {
+		return;
+	}
+	const counter = data.length === 15 ? data[13] : data[12];
+	return frameCounters.isOldOrRepeated(
+		peripheral.address.toLowerCase(),
+		counter,
+	)
+		? undefined
+		: reading;
+}
+
 const plugin: Plugin<AtcReading> = {
 	name: "atc",
 	description: "ATC1441 and PVVX custom thermometers",
 	advertisedServices: [service],
 	isHandling: (peripheral) => readAtc(peripheral) != null,
-	createContext: readAtc,
-	defineObjects: () => ({
-		device: {},
-		channels: undefined,
-		states: Object.entries(stateDefinitions).map(([id, definition]) => ({
-			id,
-			common: {
-				...definition,
-				type: "number",
-				read: true,
-				write: false,
-			},
-		})),
-	}),
+	createContext: readNewAtc,
+	defineObjects: (reading) =>
+		reading && {
+			device: {},
+			channels: undefined,
+			states: Object.entries(stateDefinitions).map(
+				([id, definition]) => ({
+					id,
+					common: {
+						...definition,
+						type: "number",
+						read: true,
+						write: false,
+					},
+				}),
+			),
+		},
 	getValues: (reading) => reading,
 	// Thermometers with the pvvx firmware: clock and firmware updates over a gateway
 	start: startPvvx,

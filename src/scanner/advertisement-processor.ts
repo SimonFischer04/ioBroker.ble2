@@ -12,7 +12,6 @@ import {
 } from "../lib/iobroker-objects";
 import { RssiExpiry } from "../lib/rssi-expiry";
 import { RssiUpdates } from "../lib/rssi-updates";
-import { ValueWriter } from "../lib/value-writer";
 import type { Plugin } from "../plugins/plugin";
 
 /** The configuration of the AdvertisementProcessor */
@@ -106,7 +105,6 @@ export class AdvertisementProcessor {
 	private readonly rssiUpdates: RssiUpdates;
 	private readonly discoveryAllowlist?: Set<string>;
 	private readonly rssiExpiry?: RssiExpiry;
-	private valueWriter?: ValueWriter;
 	private suggestions?: DiscoverySuggestions;
 	private suggestionTimer?: ioBroker.Interval;
 
@@ -142,7 +140,11 @@ export class AdvertisementProcessor {
 		}, 15_000);
 	}
 
-	/** Forgets a suggestion when the device's RSSI object has been created. */
+	/**
+	 * Forgets a suggestion when the device's RSSI object has been created.
+	 *
+	 * @param id
+	 */
 	public observeObject(id: string): void {
 		const prefix = `${_.adapter.namespace}.`;
 		if (id.startsWith(prefix) && id.endsWith(".rssi")) {
@@ -304,14 +306,12 @@ export class AdvertisementProcessor {
 			}
 		}
 
-		// Remember which gateway receives the device how well. When several gateways
-		// receive the same packet, only the first copy is handled.
+		// Remember which gateway receives the device how well. The same packet is handled once
+		// per dedupe window, whether several gateways receive it or the device repeats it.
 		const observation = this.devices.observe(peripheral);
 		if (observation.duplicate) {
 			if (debugTraffic) {
-				log.debug(
-					"  skipped, another gateway already delivered this packet",
-				);
+				log.debug("  skipped, the same packet was handled just before");
 			}
 			if (peripheral.gatewayId) {
 				this.gateways.recordDuplicate(peripheral.gatewayId);
@@ -448,8 +448,13 @@ export class AdvertisementProcessor {
 					if (debugTraffic) {
 						log.debug(`setting state ${iobStateId}`);
 					}
-					this.valueWriter ??= new ValueWriter(_.adapter);
-					await this.valueWriter.write(iobStateId, value ?? null);
+					// Every new packet updates ts, lc changes only with the value (js-controller).
+					// Repeats of a packet are skipped before (DeviceRegistry, packet IDs in the plugins).
+					await _.adapter.setStateAsync(
+						iobStateId,
+						value ?? null,
+						true,
+					);
 				} else {
 					_.adapter.log.warn(
 						`skipping state ${iobStateId} because the object does not exist`,

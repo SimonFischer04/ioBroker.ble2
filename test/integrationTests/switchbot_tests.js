@@ -3,12 +3,16 @@
 const { expect } = require("chai");
 const { FakeGattGateway } = require("./fakeGattGateway");
 const {
+	AD,
+	allowNewDevices,
+	buildAdvertisement,
 	deliver,
 	PACKETS,
 	sendToAdapter,
 	startAdapter,
 	stopAdapter,
 	waitFor,
+	waitForValue,
 } = require("./helpers");
 
 const bot = "aa:bb:cc:11:22:33";
@@ -56,6 +60,35 @@ exports.runTests = function (suite) {
 			await startAdapter(harness, { plugins: "switchbot" });
 		});
 		after(() => stopAdapter(harness));
+
+		it("reads a Meter Plus whose service and manufacturer data a proxy delivers separately", async function () {
+			this.timeout(30000);
+			await allowNewDevices(harness);
+			const meter = "aa:bb:cc:44:55:66";
+			// Scan response: model "i" (Meter Plus) and battery 99 %, no climate values
+			await deliver(harness, "proxy", [
+				{
+					address: meter,
+					data: buildAdvertisement([
+						AD.serviceData16,
+						"3dfd" + "690063",
+					]),
+				},
+			]);
+			await waitForValue(harness, `${meter}.battery`, 99);
+			// Advertisement: temperature and humidity only in the manufacturer data
+			await deliver(harness, "proxy", [
+				{
+					address: meter,
+					data: buildAdvertisement([
+						AD.manufacturerData,
+						"69091122334455660000079638",
+					]),
+				},
+			]);
+			await waitForValue(harness, `${meter}.temperature`, 22.7);
+			await waitForValue(harness, `${meter}.humidity`, 56);
+		});
 
 		it("confirms actions via the vendor notification and reports a device rejection", async function () {
 			this.timeout(30000);

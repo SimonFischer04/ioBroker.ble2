@@ -39,14 +39,13 @@ function seen(
 }
 
 describe("devices/device-registry => DeviceRegistry", () => {
-	it("passes on every packet of a single gateway, like before", () => {
+	it("handles the repeats of a single gateway once per window", () => {
 		const registry = new DeviceRegistry();
 		// The same payload again and again, as sensors do between measurements
-		for (const now of [0, 100, 200, 5000]) {
-			const result = seen(registry, peripheral("local", -70), now);
-			expect(result.duplicate).to.be.false;
-			expect(result.bestRssi).to.equal(-70);
-		}
+		const results = [0, 100, 200, 1000, 5000].map(
+			(now) => seen(registry, peripheral("local", -70), now).duplicate,
+		);
+		expect(results).to.deep.equal([false, true, true, false, false]);
 	});
 
 	it("handles a packet only once when several gateways receive it", () => {
@@ -86,12 +85,12 @@ describe("devices/device-registry => DeviceRegistry", () => {
 			.to.be.true;
 	});
 
-	it("still passes on retransmissions of the same gateway with other packets in between", () => {
+	it("recognizes a repeat of the same gateway with other packets in between", () => {
 		const registry = new DeviceRegistry();
 		seen(registry, peripheral("a", -80, "4000a5"), 1000);
 		seen(registry, peripheral("a", -80, "4000a6"), 1100);
 		expect(seen(registry, peripheral("a", -80, "4000a5"), 1200).duplicate)
-			.to.be.false;
+			.to.be.true;
 	});
 
 	it("does not mix up devices", () => {
@@ -106,7 +105,7 @@ describe("devices/device-registry => DeviceRegistry", () => {
 		expect(seen(registry, peripheral(undefined, -70), 0).duplicate).to.be
 			.false;
 		expect(seen(registry, peripheral(undefined, -70), 10).duplicate).to.be
-			.false;
+			.true;
 	});
 
 	it("reports the signal of the gateway that receives the device best", () => {

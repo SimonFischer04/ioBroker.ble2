@@ -6,6 +6,7 @@ import { entries } from "alcalzone-shared/objects";
 import type {} from "../../lib/adapter-config";
 import { Global as _ } from "../../lib/global";
 import type { PeripheralInfo } from "../../lib/scanProcessInterface";
+import { PacketCounters } from "../lib/packet-counter";
 import { XiaomiAdvertisement, type XiaomiEvent } from "../lib/xiaomi_protocol";
 import { startXiaomi } from "./active";
 import {
@@ -56,10 +57,10 @@ function findBindkey(mac: string): Buffer | undefined {
 	return bindkeys.get(mac);
 }
 
-function parseAdvertisementEvent(
+function parseAdvertisement(
 	data: Buffer,
 	address: string,
-): XiaomiEvent | undefined {
+): XiaomiAdvertisement | undefined {
 	// try to parse the data
 	let advertisement: XiaomiAdvertisement;
 	try {
@@ -77,9 +78,21 @@ function parseAdvertisementEvent(
 		return;
 	}
 
-	// succesful - return it
-	return advertisement.event;
+	return advertisement;
 }
+
+function parseAdvertisementEvent(
+	data: Buffer,
+	address: string,
+): XiaomiEvent | undefined {
+	return parseAdvertisement(data, address)?.event;
+}
+
+/**
+ * Repeats of a frame are skipped by the MiBeacon frame counter, see PacketCounters. Home Assistant
+ * relies on its central layer for this, which passes a packet on only when its data changed.
+ */
+const frameCounters = new PacketCounters(8);
 
 // Remember devices that sent a valid event for 1h.
 const testValidity = 1000 * 3600;
@@ -127,10 +140,17 @@ const plugin: Plugin<XiaomiContext> = {
 				continue;
 			}
 			_.adapter.log.debug(`xiaomi >> got data: ${data.toString("hex")}`);
-			const event = parseAdvertisementEvent(data, peripheral.address);
-			if (event != undefined) {
-				Object.assign((merged ??= {}), event);
+			const advertisement = parseAdvertisement(data, peripheral.address);
+			if (
+				advertisement?.event == undefined ||
+				frameCounters.isOldOrRepeated(
+					peripheral.address.toLowerCase(),
+					advertisement.frameCounter,
+				)
+			) {
+				continue;
 			}
+			Object.assign((merged ??= {}), advertisement.event);
 		}
 		return merged && { event: merged };
 	},

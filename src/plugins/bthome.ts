@@ -1,4 +1,5 @@
 import { Global as _ } from "../lib/global";
+import { PacketCounters } from "./lib/packet-counter";
 import {
 	BTHomeAdvertisement,
 	type BTHomeBinarySensorData,
@@ -27,6 +28,12 @@ interface BTHomeDevice extends BTHomeCredentials {
 }
 
 const devices = new Map<string, BTHomeDevice>();
+
+/**
+ * Repeats of a packet are skipped by the packet ID, as the BTHome specification asks and Home
+ * Assistant does, see PacketCounters
+ */
+const packetIds = new PacketCounters(8);
 
 function normalizeMac(address: string): string {
 	return address.trim().replaceAll(":", "").toLowerCase();
@@ -79,7 +86,10 @@ function loadBindkeys(): void {
 const plugin: Plugin<BTHomeContext> = {
 	name: "BTHome",
 	description: "BTHome devices",
-	initialize: loadBindkeys,
+	initialize: () => {
+		packetIds.clear();
+		loadBindkeys();
+	},
 
 	advertisedServices: ["fcd2"],
 	isHandling: (p) => {
@@ -96,7 +106,8 @@ const plugin: Plugin<BTHomeContext> = {
 
 		_.adapter.log.debug(`bthome >> got data: ${data.toString("hex")}`);
 
-		const device = devices.get(normalizeMac(peripheral.address ?? ""));
+		const mac = normalizeMac(peripheral.address ?? "");
+		const device = devices.get(mac);
 		let advertisement: BTHomeAdvertisement;
 		try {
 			advertisement = new BTHomeAdvertisement(data, device);
@@ -115,6 +126,17 @@ const plugin: Plugin<BTHomeContext> = {
 				return;
 			}
 			device.lastCounter = advertisement.encryptionCounter;
+		}
+
+		if (
+			advertisement.packetId !== undefined &&
+			mac &&
+			packetIds.isOldOrRepeated(mac, advertisement.packetId)
+		) {
+			_.adapter.log.debug(
+				`bthome >> skipped repeated or older packet ${advertisement.packetId} from ${peripheral.address}`,
+			);
+			return;
 		}
 
 		return {

@@ -92,6 +92,88 @@ exports.runTests = function (suite) {
 				await waitForValue(harness, `${address}.temperature`, 25.7);
 			});
 
+			it("names the device after the scan response the proxy delivered separately", async function () {
+				this.timeout(30000);
+				const address = "a4:c1:38:12:34:99";
+				const name = "ATC_123499";
+				const deviceName = async () => {
+					const object = await harness.objects.getObjectAsync(
+						`${NAMESPACE}.${address}`,
+					);
+					return object?.common?.name;
+				};
+
+				// The advertisement carries the measurement but no name
+				await deliver(harness, GATEWAY, [
+					{ address, data: PACKETS.bthomeThermometer },
+				]);
+				await waitForValue(harness, `${address}.temperature`, 25);
+				expect(await deviceName()).to.not.equal(name);
+
+				// The scan response carries only the name, it has nothing to decode
+				await deliver(harness, GATEWAY, [
+					{
+						address,
+						data: buildAdvertisement(
+							[
+								AD.completeName,
+								Buffer.from(name).toString("hex"),
+							],
+							[AD.completeServices16, "d2fc"],
+						),
+					},
+				]);
+				// The next measurement brings the name along, as with the local controller
+				await deliver(harness, GATEWAY, [
+					{ address, data: PACKETS.bthomeThermometerNext },
+				]);
+				await waitForValue(harness, `${address}.temperature`, 25.5);
+				await waitFor(
+					async () => (await deviceName()) === name,
+					"the device object to be named after the scan response",
+				);
+			});
+
+			it("writes a repeated button press once and the next press again", async function () {
+				this.timeout(30000);
+				const address = "a4:c1:38:12:34:aa";
+				const id = `${NAMESPACE}.${address}.button`;
+				const press = (packetId) =>
+					deliver(harness, GATEWAY, [
+						{
+							address,
+							data: buildAdvertisement(
+								[AD.flags, "06"],
+								[
+									AD.serviceData16,
+									`d2fc40${`00${packetId}`}3a01`,
+								],
+							),
+						},
+					]);
+
+				await press("01");
+				await waitForValue(harness, `${address}.button`, "press");
+				const first = await harness.states.getStateAsync(id);
+
+				// The device sends each packet several times
+				await press("01");
+				await press("01");
+				await delay(500);
+				expect((await harness.states.getStateAsync(id))?.ts).to.equal(
+					first?.ts,
+				);
+
+				// The next press has the same value but a new packet ID
+				await press("02");
+				await waitFor(
+					async () =>
+						(await harness.states.getStateAsync(id))?.ts !==
+						first?.ts,
+					"the second press to be written",
+				);
+			});
+
 			it("shows every raw manufacturer block for an unhandled device", async function () {
 				this.timeout(30000);
 				const address = "aa:bb:cc:dd:55:02";

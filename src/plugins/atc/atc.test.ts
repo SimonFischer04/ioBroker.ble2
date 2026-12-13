@@ -13,7 +13,8 @@ function packet(hex: string, address = "a4:c1:38:12:34:56"): PeripheralInfo {
 
 describe("ATC1441 and PVVX custom advertisements", () => {
 	it("reads a signed ATC1441 temperature and the big-endian battery voltage", () => {
-		const peripheral = packet("a4c138123456ffe73e640bc238");
+		// Frame counter 0x28, lower than the one of the PVVX packet of the same address below
+		const peripheral = packet("a4c138123456ffe73e640bc228");
 		expect(plugin.isHandling(peripheral)).to.be.true;
 		expect(plugin.createContext(peripheral)).to.deep.equal({
 			temperature: -2.5,
@@ -53,5 +54,28 @@ describe("ATC1441 and PVVX custom advertisements", () => {
 			.false;
 		expect(plugin.isHandling(packet("a4c138123456ffe7ff640bc238"))).to.be
 			.false;
+	});
+});
+
+describe("ATC1441 and PVVX frame counter", () => {
+	it("skips the repeats of an ATC1441 frame and accepts the next counter", () => {
+		const address = "a4:c1:38:00:00:31";
+		const frame = (counter: string): PeripheralInfo =>
+			packet(`a4c138000031ffe73e640bc2${counter}`, address);
+		expect(plugin.isHandling(frame("38"))).to.be.true;
+		expect(plugin.createContext(frame("38"))).to.exist;
+		// isHandling does not count as having seen the packet
+		expect(plugin.isHandling(frame("38"))).to.be.true;
+		expect(plugin.createContext(frame("38"))).to.be.undefined;
+		expect(plugin.createContext(frame("39"))).to.exist;
+	});
+
+	it("uses byte 13 of the PVVX custom format", () => {
+		const address = "a4:c1:38:12:34:57";
+		const frame = (counter: string): PeripheralInfo =>
+			packet(`57341238c1a4290aca16a90b58${counter}01`, address);
+		expect(plugin.createContext(frame("2b"))).to.exist;
+		expect(plugin.createContext(frame("2b"))).to.be.undefined;
+		expect(plugin.createContext(frame("2c"))).to.exist;
 	});
 });

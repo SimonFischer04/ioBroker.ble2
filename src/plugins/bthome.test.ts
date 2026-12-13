@@ -115,3 +115,89 @@ describe("Encrypted BTHome advertisements", () => {
 		expect(processFrame(clear)?.temperature).to.be.closeTo(25.06, 0.000001);
 	});
 });
+
+describe("BTHome packet ID", () => {
+	const mac = "a4:c1:38:00:00:10";
+
+	function context(
+		hex: string,
+		address = mac,
+	): ReturnType<typeof plugin.createContext> {
+		return plugin.createContext({
+			address,
+			advertisement: {
+				serviceData: [{ uuid: "fcd2", data: Buffer.from(hex, "hex") }],
+			},
+		} as PeripheralInfo);
+	}
+
+	beforeEach(() => {
+		globalMock.Global.adapter.config.bthomeBindkeys = undefined;
+		plugin.initialize!();
+	});
+
+	it("skips the repeats of a packet and accepts the next packet ID", () => {
+		// Packet ID 5, temperature 25.06 °C
+		expect(
+			plugin.getValues(context("40000502ca09"))!.temperature,
+		).to.be.closeTo(25.06, 0.000001);
+		expect(context("40000502ca09")).to.be.undefined;
+		expect(context("40000602ca09")).to.exist;
+		// Other devices have their own packet IDs
+		expect(context("40000602ca09", "a4:c1:38:00:00:11")).to.exist;
+	});
+
+	it("passes the next press of the same button, which has a new packet ID", () => {
+		expect(plugin.getValues(context("4000073a01"))).to.deep.equal({
+			button: "press",
+		});
+		expect(context("4000073a01")).to.be.undefined;
+		expect(plugin.getValues(context("4000083a01"))).to.deep.equal({
+			button: "press",
+		});
+	});
+
+	it("skips a repeated packet also when other devices sent in between", () => {
+		expect(context("40000a02ca09")).to.exist;
+		expect(context("40000a02ca09", "a4:c1:38:00:00:13")).to.exist;
+		expect(context("40000a02ca09")).to.be.undefined;
+	});
+
+	describe("timing and order, as in Home Assistant", () => {
+		const realNow = Date.now;
+		let now: number;
+		beforeEach(() => {
+			now = 1790000000000;
+			Date.now = () => now;
+		});
+		afterEach(() => {
+			Date.now = realNow;
+		});
+
+		it("skips an older packet a proxy delivers late", () => {
+			expect(context("40001402ca09")).to.exist;
+			now += 100;
+			// Packet ID 0x13 is older than 0x14
+			expect(context("40001302cb09")).to.be.undefined;
+		});
+
+		it("accepts the next packet IDs across the rollover from 255 to 0", () => {
+			expect(context("4000fe02ca09")).to.exist;
+			now += 100;
+			expect(context("40000102ca09")).to.exist;
+		});
+
+		it("accepts any packet ID more than 4 s after the last packet, e.g. after a restart", () => {
+			expect(context("40005002ca09")).to.exist;
+			now += 4000;
+			expect(context("40005002ca09")).to.be.undefined;
+			now += 4001;
+			expect(context("40000002ca09")).to.exist;
+		});
+	});
+
+	it("passes every packet without a packet ID", () => {
+		expect(context("403a01", "a4:c1:38:00:00:12")).to.exist;
+		expect(context("403a01", "a4:c1:38:00:00:12")).to.exist;
+	});
+});

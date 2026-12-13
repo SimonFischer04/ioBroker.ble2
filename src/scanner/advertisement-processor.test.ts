@@ -59,13 +59,13 @@ describe("AdvertisementProcessor discovery allowlist", () => {
 		processor.setAllowNewDevices(true);
 	}
 
-	async function send(address: string): Promise<void> {
+	async function send(address: string, data = [1, 2]): Promise<void> {
 		await processor.process({
 			id: address.replace(/:/g, ""),
 			uuid: address.replace(/:/g, ""),
 			address,
 			addressType: "public",
-			advertisement: { manufacturerData: Buffer.from([1, 2]) },
+			advertisement: { manufacturerData: Buffer.from(data) },
 			rssi: -60,
 		});
 	}
@@ -83,7 +83,8 @@ describe("AdvertisementProcessor discovery allowlist", () => {
 		const id = "ble2.0.aa:bb:cc:dd:ee:03.rssi";
 		known.add(id);
 		processor.observeObject(id);
-		await send("aa:bb:cc:dd:ee:03");
+		// The next packet: the same one again within a second would be a repeat
+		await send("aa:bb:cc:dd:ee:03", [1, 3]);
 		expect(handled).to.include("aa:bb:cc:dd:ee:03");
 	});
 

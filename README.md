@@ -123,6 +123,7 @@ const response = await adapter.sendToAsync("ble2.0", "gateway:advertisements", {
 ```
 
 * There is no registration. A gateway is created with the first message, its ID is `<sender>:<gatewayId>`, e.g. `esphome.0:proxy-og`.
+* `data` may contain the advertisement followed by the scan response, or both may arrive as separate items. The adapter remembers name, transmit power and service UUIDs per device and adds them to later items, like noble does for the local adapter. Service and manufacturer data are always taken from the item itself.
 * Deliver the advertisements in batches (at most 500 per message), a few times per second at most.
 * A gateway is offline when it delivered nothing for 60 seconds, or when the delivering instance is stopped. An empty batch is enough to keep it online.
 * When several gateways receive the same packet, it is decoded once. The `rssi` state of a device is the signal strength measured by the gateway that receives it best.
@@ -391,6 +392,12 @@ No `NPM_TOKEN` secret is needed. The deploy job has `id-token: write` for npm au
 * **BREAKING:** Require js-controller 7.2.2 or newer; update adapter-core and release tools, repository metadata, and Dependabot configuration.
 -->
 ### __WORK IN PROGRESS__
+* Combine advertisement and scan response from external gateways the way the local controller does, so devices behind a Bluetooth proxy get their name.
+* Skip repeated and older BTHome packets by their packet ID, as the BTHome specification asks and Home Assistant does: within 4 s of the last packet, only a newer packet ID is accepted.
+* Skip repeated and older packets the same way by the MiBeacon frame counter (Xiaomi), the measurement sequence number (RuuviTag, data format 5) and the frame counter of the ATC1441 and PVVX custom formats.
+* Handle the same packet once per second, also when the same receiver delivers it again, not only when several receivers do.
+* Write the values of every new packet, also unchanged ones, so `ts` tells when a value was last received and a second press of the same button is not lost. `lc` still changes only with the value.
+* Read SwitchBot meters whose temperature and humidity a Bluetooth proxy delivers without the service data, e.g. the Meter Plus.
 * Keep the actual last reception time after RSSI expires, preserve presence rules when resetting their state fails, and fit the Bluetooth map after its device inventory loads.
 * Run the Android gateway emulator test on changes to ble2 and to the Android app.
 * Configure presence tracking on individual Bluetooth device cards in **Devices**. Existing rules carry over, and changes apply without restarting the adapter.

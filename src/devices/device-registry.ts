@@ -4,8 +4,8 @@ import type { DeviceInfo } from "../lib/gateway-protocol";
 /** Time limits of the DeviceRegistry, all in ms */
 export interface DeviceRegistryOptions {
 	/**
-	 * When several gateways receive the same packet, they deliver it within this time.
-	 * Only the first copy is decoded.
+	 * The same packet within this time is decoded only once, whether several gateways deliver it
+	 * or the device repeats it
 	 */
 	dedupeWindowMs: number;
 	/** How long the RSSI a gateway measured is considered when determining the best one */
@@ -38,8 +38,6 @@ interface DeviceEntry {
 
 interface ProcessedPacket {
 	fingerprint: string;
-	/** The gateway that delivered it */
-	gateway: string;
 	at: number;
 }
 
@@ -132,9 +130,11 @@ export class DeviceRegistry {
 			device = this.devices.get(peripheral.address)!;
 		}
 
-		// A packet is a duplicate when a different gateway delivered the same payload just before.
-		// The same gateway delivering it again is a retransmission of the device and treated as
-		// before: it is passed on.
+		// A packet is a duplicate when the same payload was handled within the window, no matter
+		// which source delivered it: a copy from another gateway, or a repeat the device sends of
+		// the same packet. Devices without a packet counter that keep sending unchanged values are
+		// handled at most once per window. The plugins skip repeats by their own counters on top
+		// (e.g. the BTHome packet ID).
 		// Several packets are remembered: gateway A may deliver P1 and P2 before gateway B
 		// delivers the same pair.
 		const fingerprint = getFingerprint(peripheral);
@@ -146,10 +146,10 @@ export class DeviceRegistry {
 			device.processed.shift();
 		}
 		const duplicate = device.processed.some(
-			(p) => p.fingerprint === fingerprint && p.gateway !== gatewayId,
+			(p) => p.fingerprint === fingerprint,
 		);
 		if (!duplicate) {
-			device.processed.push({ fingerprint, gateway: gatewayId, at: now });
+			device.processed.push({ fingerprint, at: now });
 			if (device.processed.length > MAX_PROCESSED_PACKETS) {
 				device.processed.shift();
 			}

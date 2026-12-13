@@ -12,6 +12,7 @@ import {
 	parseDataFormat5,
 	type RuuviContext,
 } from "./lib/ruuvi-tag_protocol";
+import { PacketCounters } from "./lib/packet-counter";
 import {
 	getServiceData,
 	type DeviceObjectDefinition,
@@ -21,6 +22,58 @@ import {
 
 const serviceUUID = "feaa";
 const manufacturerId = Buffer.from([0x99, 0x04]);
+
+/**
+ * Repeats of a measurement are skipped by the measurement sequence number of data format 5, see
+ * PacketCounters. Home Assistant relies on its central layer for this, which passes a packet on
+ * only when its data changed.
+ */
+const sequenceNumbers = new PacketCounters(16);
+
+/**
+ * Decodes the advertisement of a RuuviTag, without skipping repeats
+ *
+ * @param peripheral The received packet
+ */
+function parse(peripheral: PeripheralInfo): RuuviContext | undefined {
+	if (!peripheral.advertisement) {
+		return;
+	}
+	let data = getServiceData(peripheral, serviceUUID);
+	if (data != undefined) {
+		const url = data.toString("utf8");
+		_.adapter.log.debug(`ruuvi-tag >> got url: ${data.toString("utf8")}`);
+		// data format 2 or 4 - extract from URL hash
+		const parsedUrl = nodeUrl.parse(url);
+		if (!parsedUrl.hash) {
+			return;
+		}
+		data = Buffer.from(parsedUrl.hash, "base64");
+		return parseDataFormat2or4(data);
+	} else if (
+		peripheral.advertisement.manufacturerData != null &&
+		peripheral.advertisement.manufacturerData.length > 0
+	) {
+		// When the data is decoded from manufacturerData, the first two bytes should be 0x9904
+		data = peripheral.advertisement.manufacturerData;
+		if (data.length <= 2 || !data.slice(0, 2).equals(manufacturerId)) {
+			_.adapter.log.debug(
+				`ruuvi-tag >> got unsupported data: ${data.toString("hex")}`,
+			);
+			return;
+		}
+		// Cut off the manufuacturer ID
+		data = data.slice(2);
+		// data format 3 or 5 - extract from manufacturerData buffer
+		_.adapter.log.debug(`ruuvi-tag >> got data: ${data.toString("hex")}`);
+		if (data[0] === 3) {
+			return parseDataFormat3(data);
+		} else if (data[0] === 5) {
+			return parseDataFormat5(data);
+		}
+		_.adapter.log.debug(`ruuvi-tag >> unsupported data format ${data[0]}`);
+	}
+}
 
 const plugin: Plugin<RuuviContext> = {
 	name: "ruuvi-tag",
@@ -32,58 +85,29 @@ const plugin: Plugin<RuuviContext> = {
 	isHandling: (peripheral: PeripheralInfo) => {
 		// Check each advertisement: a device may also send unrelated or empty frames.
 		try {
-			return plugin.createContext(peripheral) != null;
+			return parse(peripheral) != null;
 		} catch {
 			return false;
 		}
 	},
 
 	createContext: (peripheral: PeripheralInfo) => {
-		if (!peripheral.advertisement) {
+		const context = parse(peripheral);
+		const sequenceNumber =
+			context && "sequenceNumber" in context
+				? context.sequenceNumber
+				: undefined;
+		if (
+			sequenceNumber != undefined &&
+			peripheral.address &&
+			sequenceNumbers.isOldOrRepeated(
+				peripheral.address.toLowerCase(),
+				sequenceNumber,
+			)
+		) {
 			return;
 		}
-		let data = getServiceData(peripheral, serviceUUID);
-		if (data != undefined) {
-			const url = data.toString("utf8");
-			_.adapter.log.debug(
-				`ruuvi-tag >> got url: ${data.toString("utf8")}`,
-			);
-			// data format 2 or 4 - extract from URL hash
-			const parsedUrl = nodeUrl.parse(url);
-			if (!parsedUrl.hash) {
-				return;
-			}
-			data = Buffer.from(parsedUrl.hash, "base64");
-			return parseDataFormat2or4(data);
-		} else if (
-			peripheral.advertisement.manufacturerData != null &&
-			peripheral.advertisement.manufacturerData.length > 0
-		) {
-			// When the data is decoded from manufacturerData, the first two bytes should be 0x9904
-			data = peripheral.advertisement.manufacturerData;
-			if (data.length <= 2 || !data.slice(0, 2).equals(manufacturerId)) {
-				_.adapter.log.debug(
-					`ruuvi-tag >> got unsupported data: ${data.toString(
-						"hex",
-					)}`,
-				);
-				return;
-			}
-			// Cut off the manufuacturer ID
-			data = data.slice(2);
-			// data format 3 or 5 - extract from manufacturerData buffer
-			_.adapter.log.debug(
-				`ruuvi-tag >> got data: ${data.toString("hex")}`,
-			);
-			if (data[0] === 3) {
-				return parseDataFormat3(data);
-			} else if (data[0] === 5) {
-				return parseDataFormat5(data);
-			}
-			_.adapter.log.debug(
-				`ruuvi-tag >> unsupported data format ${data[0]}`,
-			);
-		}
+		return context;
 	},
 
 	defineObjects: (context) => {

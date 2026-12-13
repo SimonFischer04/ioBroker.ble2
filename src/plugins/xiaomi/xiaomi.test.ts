@@ -256,3 +256,36 @@ describe("Xiaomi Door and Window Sensor 2", () => {
 		);
 	});
 });
+
+describe("xiaomi plugin => frame counter", () => {
+	function frame(
+		counter: string,
+		address = "a4:c1:38:5b:59:c8",
+	): PeripheralInfo {
+		return {
+			address,
+			advertisement: {
+				serviceData: [
+					{
+						uuid: "fe95",
+						data: Buffer.from(
+							`70205b04${counter}281061c8593f090610023002`,
+							"hex",
+						),
+					},
+				],
+			},
+		} as PeripheralInfo;
+	}
+
+	it("skips the repeats of a frame and accepts the next frame counter", () => {
+		expect(xiaomiPlugin.createContext(frame("10"))).to.exist;
+		expect(xiaomiPlugin.createContext(frame("10"))).to.be.undefined;
+		// An older frame a proxy delivers late
+		expect(xiaomiPlugin.createContext(frame("0f"))).to.be.undefined;
+		expect(xiaomiPlugin.createContext(frame("11"))).to.exist;
+		// Other devices count on their own
+		expect(xiaomiPlugin.createContext(frame("11", "a4:c1:38:00:00:01"))).to
+			.exist;
+	});
+});
