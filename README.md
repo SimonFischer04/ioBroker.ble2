@@ -394,6 +394,7 @@ No `NPM_TOKEN` secret is needed. The deploy job has `id-token: write` for npm au
 ### __WORK IN PROGRESS__
 * Combine advertisement and scan response from external gateways the way the local controller does, so devices behind a Bluetooth proxy get their name.
 * Skip repeated and older BTHome packets by their packet ID, as the BTHome specification asks and Home Assistant does: within 4 s of the last packet, only a newer packet ID is accepted.
+* Skip repeated and older packets the same way by the MiBeacon frame counter (Xiaomi), the measurement sequence number (RuuviTag, data format 5) and the frame counter of the ATC1441 and PVVX custom formats.
 * Handle the same packet once per second, also when the same receiver delivers it again, not only when several receivers do.
 * Write the values of every new packet, also unchanged ones, so `ts` tells when a value was last received and a second press of the same button is not lost. `lc` still changes only with the value.
 * Read SwitchBot meters whose temperature and humidity a Bluetooth proxy delivers without the service data, e.g. the Meter Plus.

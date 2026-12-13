@@ -1,4 +1,5 @@
 import { Global as _ } from "../lib/global";
+import { PacketCounters } from "./lib/packet-counter";
 import {
 	BTHomeAdvertisement,
 	type BTHomeBinarySensorData,
@@ -29,50 +30,10 @@ interface BTHomeDevice extends BTHomeCredentials {
 const devices = new Map<string, BTHomeDevice>();
 
 /**
- * The packet ID and time of the last packet handled per device, by normalized MAC.
- *
- * A BTHome device sends each packet several times so it arrives more reliably, and gives new data
- * a new packet ID. The BTHome specification asks receivers to skip a packet whose packet ID is the
- * same as the previous one. This follows Home Assistant's parser (bthome-ble,
- * BTHomeBluetoothDeviceData._skip_old_or_duplicated_advertisement):
- * - a packet with the same or an older packet ID is skipped, so a copy a proxy delivers late does
- *   not bring an old value back. Newer means up to 63 ahead, the ID rolls over from 255 to 0.
- * - more than 4 s after the last handled packet, any packet ID is accepted. A device that restarts
- *   begins again at a low ID, and repeats of one packet arrive within a few seconds.
+ * Repeats of a packet are skipped by the packet ID, as the BTHome specification asks and Home
+ * Assistant does, see PacketCounters
  */
-const lastPackets = new Map<string, { id: number; at: number }>();
-/** Repeats of one packet arrive within this time */
-const REPEAT_WINDOW_MS = 4000;
-/** A packet ID up to this far ahead of the previous one is a newer packet */
-const MAX_PACKET_ID_STEP = 63;
-/** Most devices whose last packet is remembered */
-const MAX_REMEMBERED_PACKETS = 4096;
-
-/**
- * Whether the packet is a repeat or an older packet of the device, and remembers it if not
- *
- * @param mac Normalized MAC address of the device
- * @param packetId Packet ID of the received packet
- * @param now Current time in ms
- */
-function isOldOrRepeated(mac: string, packetId: number, now: number): boolean {
-	const last = lastPackets.get(mac);
-	if (last && now - last.at <= REPEAT_WINDOW_MS) {
-		const step = (packetId - last.id + 256) % 256;
-		if (step === 0 || step > MAX_PACKET_ID_STEP) {
-			return true;
-		}
-	}
-	lastPackets.delete(mac);
-	lastPackets.set(mac, { id: packetId, at: now });
-	if (lastPackets.size > MAX_REMEMBERED_PACKETS) {
-		const oldest = lastPackets.keys().next();
-		if (!oldest.done) {
-			lastPackets.delete(oldest.value);
-		}
-	}
-	return false;
-}
+const packetIds = new PacketCounters(8);
 
 function normalizeMac(address: string): string {
 	return address.trim().replaceAll(":", "").toLowerCase();
@@ -126,7 +87,7 @@ const plugin: Plugin<BTHomeContext> = {
 	name: "BTHome",
 	description: "BTHome devices",
 	initialize: () => {
-		lastPackets.clear();
+		packetIds.clear();
 		loadBindkeys();
 	},
 
@@ -170,7 +131,7 @@ const plugin: Plugin<BTHomeContext> = {
 		if (
 			advertisement.packetId !== undefined &&
 			mac &&
-			isOldOrRepeated(mac, advertisement.packetId, Date.now())
+			packetIds.isOldOrRepeated(mac, advertisement.packetId)
 		) {
 			_.adapter.log.debug(
 				`bthome >> skipped repeated or older packet ${advertisement.packetId} from ${peripheral.address}`,
