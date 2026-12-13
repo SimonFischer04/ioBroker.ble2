@@ -261,7 +261,10 @@ export class RemoteGatewayTransport implements Transport, GattLinkProvider {
 	private readonly requestSender: RequestSender;
 	/** Open links by "<full gateway ID>|<address>" */
 	private readonly links = new Map<string, RemoteGattLink>();
-	/** Gateways deliver advertisement and scan response separately, noble combines them */
+	/**
+	 * Gateways may deliver advertisement and scan response separately and without their type.
+	 * Combined here for all gateways, as Home Assistant does it for all remote scanners.
+	 */
 	private readonly merger = new AdvertisementMerger();
 
 	/** Required by Transport; other adapters push their advertisements on their own */

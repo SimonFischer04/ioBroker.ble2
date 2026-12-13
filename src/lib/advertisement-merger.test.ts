@@ -26,7 +26,11 @@ function packet(
 	};
 }
 
-/** A measurement as a BTHome thermometer sends it, without a name */
+/**
+ * A measurement as a BTHome thermometer sends it, without a name
+ *
+ * @param hex The BTHome payload of the service data
+ */
 function measurement(hex = "4000a5016402c40903bf13"): AdvertisementData {
 	return {
 		serviceUuids: [],
@@ -81,19 +85,36 @@ describe("lib/advertisement-merger => AdvertisementMerger", () => {
 		expect(merged.advertisement.manufacturerData).to.equal(undefined);
 	});
 
-	it("prefers what the packet itself contains", () => {
+	it("keeps the longest name, as Home Assistant does", () => {
+		const merger = new AdvertisementMerger();
+		// The advertisement carries the shortened name, the scan response the complete one
+		merger.merge(packet({ ...measurement(), localName: "ATC" }), 0);
+		expect(
+			merger.merge(packet(scanResponse), 100).advertisement.localName,
+		).to.equal("ATC_123456");
+		const next = merger.merge(
+			packet({ ...measurement(), localName: "ATC" }),
+			200,
+		);
+		expect(next.advertisement.localName).to.equal("ATC_123456");
+		// A longer new name replaces it
+		merger.merge(packet({ localName: "Thermometer Kitchen" }), 300);
+		expect(
+			merger.merge(packet(measurement()), 400).advertisement.localName,
+		).to.equal("Thermometer Kitchen");
+	});
+
+	it("takes the newest transmit power", () => {
 		const merger = new AdvertisementMerger();
 		merger.merge(packet(scanResponse), 0);
-		const renamed = merger.merge(
-			packet({ ...scanResponse, localName: "Kitchen", txPowerLevel: 4 }),
+		const changed = merger.merge(
+			packet({ ...scanResponse, txPowerLevel: 4 }),
 			100,
 		);
-		expect(renamed.advertisement.localName).to.equal("Kitchen");
-		expect(renamed.advertisement.txPowerLevel).to.equal(4);
-		// The new name is remembered
+		expect(changed.advertisement.txPowerLevel).to.equal(4);
 		expect(
-			merger.merge(packet(measurement()), 200).advertisement.localName,
-		).to.equal("Kitchen");
+			merger.merge(packet(measurement()), 200).advertisement.txPowerLevel,
+		).to.equal(4);
 	});
 
 	it("combines the service UUIDs of advertisement and scan response", () => {
