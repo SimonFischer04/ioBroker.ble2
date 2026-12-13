@@ -12,7 +12,6 @@ import {
 } from "../lib/iobroker-objects";
 import { RssiExpiry } from "../lib/rssi-expiry";
 import { RssiUpdates } from "../lib/rssi-updates";
-import { ValueWriter } from "../lib/value-writer";
 import type { Plugin } from "../plugins/plugin";
 
 /** The configuration of the AdvertisementProcessor */
@@ -106,7 +105,6 @@ export class AdvertisementProcessor {
 	private readonly rssiUpdates: RssiUpdates;
 	private readonly discoveryAllowlist?: Set<string>;
 	private readonly rssiExpiry?: RssiExpiry;
-	private valueWriter?: ValueWriter;
 	private suggestions?: DiscoverySuggestions;
 	private suggestionTimer?: ioBroker.Interval;
 
@@ -413,7 +411,6 @@ export class AdvertisementProcessor {
 		const context = plugin.createContext(peripheral);
 		const objects = plugin.defineObjects(context);
 		const values = plugin.getValues(context);
-		const eventIds = new Set(plugin.getEventIds?.(context) ?? []);
 
 		// We can't do anything without objects
 		if (objects == null) {
@@ -445,7 +442,6 @@ export class AdvertisementProcessor {
 			}
 			// eslint-disable-next-line prefer-const
 			for (let [stateId, value] of entries(values)) {
-				const isEvent = eventIds.has(stateId);
 				// Fix special chars
 				stateId = stateId.replace(/[()]+/g, "").replace(" ", "_");
 				// set the value if there's an object for the state
@@ -454,11 +450,12 @@ export class AdvertisementProcessor {
 					if (debugTraffic) {
 						log.debug(`setting state ${iobStateId}`);
 					}
-					this.valueWriter ??= new ValueWriter(_.adapter);
-					await this.valueWriter.write(
+					// Every new packet updates ts, lc changes only with the value (js-controller).
+					// Repeats of a packet are skipped before (DeviceRegistry, packet IDs in the plugins).
+					await _.adapter.setStateAsync(
 						iobStateId,
 						value ?? null,
-						isEvent,
+						true,
 					);
 				} else {
 					_.adapter.log.warn(

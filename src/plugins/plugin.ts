@@ -58,13 +58,6 @@ export interface Plugin<TContext = any> {
 	defineObjects: (context: TContext) => PeripheralObjectStructure | undefined;
 	/** Returns the values extracted from the peripheral */
 	getValues: (context: TContext) => Record<string, any> | undefined;
-	/**
-	 * Optional: the keys of getValues() that are events, e.g. a button press. They are written
-	 * even when the value did not change, because the same value means a new press. Return only
-	 * keys of packets the plugin knows to be new (e.g. by a packet ID), otherwise the repeats a
-	 * device sends of one packet would be written as several events.
-	 */
-	getEventIds?: (context: TContext) => readonly string[] | undefined;
 
 	/**
 	 * Optional active part: talks to the devices of the manufacturer, e.g. over GATT. Started once

@@ -4,7 +4,6 @@ import * as proxyquireModule from "proxyquire";
 import { createGlobalMock } from "../../test/mocks/global";
 import type {} from "../lib/adapter-config";
 import type { PeripheralInfo } from "../lib/scanProcessInterface";
-import { VALUE_REFRESH_MS } from "../lib/value-writer";
 
 const globalMock = createGlobalMock({});
 const plugin = proxyquireModule.noPreserveCache()<typeof BTHomeModule>(
@@ -148,38 +147,32 @@ describe("BTHome packet ID", () => {
 		expect(context("40000602ca09", "a4:c1:38:00:00:11")).to.exist;
 	});
 
-	it("marks button events as events only when repeats are recognised", () => {
-		const first = context("4000073a01")!;
-		expect(plugin.getValues(first)).to.deep.equal({ button: "press" });
-		expect(plugin.getEventIds!(first)).to.deep.equal(["button"]);
-		// The same press again in a new packet is a new event
-		const second = context("4000083a01")!;
-		expect(plugin.getEventIds!(second)).to.deep.equal(["button"]);
+	it("passes the next press of the same button, which has a new packet ID", () => {
+		expect(plugin.getValues(context("4000073a01"))).to.deep.equal({
+			button: "press",
+		});
+		expect(context("4000073a01")).to.be.undefined;
+		expect(plugin.getValues(context("4000083a01"))).to.deep.equal({
+			button: "press",
+		});
+	});
 
-		// Without a packet ID the repeats cannot be told apart, so it is no event
-		const withoutId = context("403a01", "a4:c1:38:00:00:12")!;
-		expect(plugin.getValues(withoutId)).to.deep.equal({ button: "press" });
-		expect(plugin.getEventIds!(withoutId)).to.be.undefined;
+	it("skips a repeated packet also when other devices sent in between", () => {
+		expect(context("40000a02ca09")).to.exist;
+		expect(context("40000a02ca09", "a4:c1:38:00:00:13")).to.exist;
+		expect(context("40000a02ca09")).to.be.undefined;
+	});
+
+	it("passes new values of a firmware that keeps the packet ID", () => {
+		expect(context("40000b02ca09")).to.exist;
+		// Same packet ID, different temperature
+		expect(
+			plugin.getValues(context("40000b02cb09"))!.temperature,
+		).to.be.closeTo(25.07, 0.000001);
+	});
+
+	it("passes every packet without a packet ID", () => {
 		expect(context("403a01", "a4:c1:38:00:00:12")).to.exist;
-	});
-
-	it("does not mark a button without event as an event", () => {
-		const idle = context("4000093a00")!;
-		expect(plugin.getEventIds!(idle)).to.deep.equal([]);
-	});
-
-	it("accepts the same packet ID again after the refresh time of the values", () => {
-		const realNow = Date.now;
-		let now = 1790000000000;
-		Date.now = () => now;
-		try {
-			expect(context("40000a02ca09")).to.exist;
-			now += VALUE_REFRESH_MS - 1;
-			expect(context("40000a02ca09")).to.be.undefined;
-			now += 1;
-			expect(context("40000a02ca09")).to.exist;
-		} finally {
-			Date.now = realNow;
-		}
+		expect(context("403a01", "a4:c1:38:00:00:12")).to.exist;
 	});
 });

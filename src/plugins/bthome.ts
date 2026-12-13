@@ -1,5 +1,4 @@
 import { Global as _ } from "../lib/global";
-import { VALUE_REFRESH_MS } from "../lib/value-writer";
 import {
 	BTHomeAdvertisement,
 	type BTHomeBinarySensorData,
@@ -17,8 +16,6 @@ import {
 
 interface BTHomeContext {
 	readonly packetId?: number;
-	/** Whether repeats of this packet are recognised (packet ID or encryption counter) */
-	readonly repeatsRecognised: boolean;
 	readonly multilevelSensors: readonly BTHomeMultilevelSensorData[];
 	readonly binarySensors: readonly BTHomeBinarySensorData[];
 	readonly specialSensors: readonly SpecialSensors[];
@@ -32,16 +29,15 @@ interface BTHomeDevice extends BTHomeCredentials {
 const devices = new Map<string, BTHomeDevice>();
 
 /**
- * The last packet ID of each device, by normalized MAC.
+ * The last packet of each device, by normalized MAC.
  *
- * A BTHome device sends each packet several times so it arrives more reliably, and gives a new
- * packet a new packet ID. The BTHome specification asks receivers to skip a packet with the same
- * packet ID as the previous one; Home Assistant's BTHome integration does that as well. After
- * VALUE_REFRESH_MS the same ID is accepted again, so a device that keeps sending unchanged values
- * still refreshes the timestamps of its states, see ValueWriter.
+ * A BTHome device sends each packet several times so it arrives more reliably, and gives new data
+ * a new packet ID. The BTHome specification asks receivers to skip a packet with the same packet
+ * ID as the previous one; Home Assistant's BTHome integration does that as well. The payload is
+ * compared too, so a firmware that does not change the packet ID still gets its new values through.
  */
-const lastPackets = new Map<string, { id: number; at: number }>();
-/** Most devices whose last packet ID is remembered */
+const lastPackets = new Map<string, { id: number; payload: string }>();
+/** Most devices whose last packet is remembered */
 const MAX_REMEMBERED_PACKETS = 4096;
 
 /**
@@ -49,15 +45,16 @@ const MAX_REMEMBERED_PACKETS = 4096;
  *
  * @param mac Normalized MAC address of the device
  * @param packetId Packet ID of the received packet
- * @param now Current time in ms
+ * @param payload The service data of the packet, as received
  */
-function isRepeat(mac: string, packetId: number, now: number): boolean {
+function isRepeat(mac: string, packetId: number, payload: Buffer): boolean {
 	const last = lastPackets.get(mac);
-	if (last && last.id === packetId && now - last.at < VALUE_REFRESH_MS) {
+	const hex = payload.toString("hex");
+	if (last && last.id === packetId && last.payload === hex) {
 		return true;
 	}
 	lastPackets.delete(mac);
-	lastPackets.set(mac, { id: packetId, at: now });
+	lastPackets.set(mac, { id: packetId, payload: hex });
 	if (lastPackets.size > MAX_REMEMBERED_PACKETS) {
 		const oldest = lastPackets.keys().next();
 		if (!oldest.done) {
@@ -115,76 +112,6 @@ function loadBindkeys(): void {
 	}
 }
 
-/**
- * The values of a packet by state ID, and which of them are events
- *
- * @param context The decoded packet
- */
-function collectValues(context: BTHomeContext): {
-	values: Record<string, any>;
-	eventIds: string[];
-} {
-	const duplicates = new Map<string, number>();
-	const ret: Record<string, any> = {};
-	const eventIds: string[] = [];
-
-	for (const ms of context.multilevelSensors) {
-		const id = ms.label
-			.toLowerCase()
-			.replace(/[()]+/g, "")
-			.replace(/ /g, "_");
-		const count = duplicates.get(id) ?? 0;
-		duplicates.set(id, count + 1);
-
-		const stateId = id + (count > 0 ? `_${count + 1}` : "");
-		ret[stateId] = ms.value;
-	}
-
-	for (const bs of context.binarySensors) {
-		const id = bs.label.toLowerCase();
-		const count = duplicates.get(id) ?? 0;
-		duplicates.set(id, count + 1);
-
-		const stateId = id + (count > 0 ? `_${count + 1}` : "");
-		ret[stateId] = bs.value;
-	}
-
-	for (const ss of context.specialSensors) {
-		const id = ss.type.toLowerCase();
-		const count = duplicates.get(id) ?? 0;
-		duplicates.set(id, count + 1);
-
-		const stateId = id + (count > 0 ? `_${count + 1}` : "");
-		if (ss.type === "text") {
-			ret[stateId] = ss.value;
-		} else if (ss.type === "raw") {
-			ret[stateId] = ss.value.toString("hex");
-		} else if (ss.type === "timestamp") {
-			ret[stateId] = ss.value.getTime();
-		}
-	}
-
-	for (const evt of context.events) {
-		const id = evt.type.toLowerCase();
-		const count = duplicates.get(id) ?? 0;
-		duplicates.set(id, count + 1);
-		const stateId = id + (count > 0 ? `_${count + 1}` : "");
-
-		ret[stateId] = evt.event ?? null;
-		if (evt.event !== undefined) {
-			eventIds.push(stateId);
-		}
-		if (evt.type === "dimmer") {
-			ret[`${stateId}_steps`] = evt.event?.steps ?? null;
-			if (evt.event !== undefined) {
-				eventIds.push(`${stateId}_steps`);
-			}
-		}
-	}
-
-	return { values: ret, eventIds };
-}
-
 const plugin: Plugin<BTHomeContext> = {
 	name: "BTHome",
 	description: "BTHome devices",
@@ -233,7 +160,7 @@ const plugin: Plugin<BTHomeContext> = {
 		if (
 			advertisement.packetId !== undefined &&
 			mac &&
-			isRepeat(mac, advertisement.packetId, Date.now())
+			isRepeat(mac, advertisement.packetId, data)
 		) {
 			_.adapter.log.debug(
 				`bthome >> skipped repeated packet ${advertisement.packetId} from ${peripheral.address}`,
@@ -243,9 +170,6 @@ const plugin: Plugin<BTHomeContext> = {
 
 		return {
 			packetId: advertisement.packetId,
-			repeatsRecognised:
-				(advertisement.packetId !== undefined && !!mac) ||
-				(!!device && advertisement.encryptionCounter !== undefined),
 			multilevelSensors: advertisement.multilevelSensors,
 			binarySensors: advertisement.binarySensors,
 			specialSensors: advertisement.specialSensors,
@@ -410,15 +334,64 @@ const plugin: Plugin<BTHomeContext> = {
 		return ret;
 	},
 
-	getValues: (context) =>
-		context == undefined ? undefined : collectValues(context).values,
+	getValues: (context) => {
+		if (context == undefined) {
+			return;
+		}
 
-	// Without a packet ID or encryption counter, the repeats of a packet cannot be told apart from
-	// a new press, so the events are then written like other values: only when they change.
-	getEventIds: (context) =>
-		context?.repeatsRecognised
-			? collectValues(context).eventIds
-			: undefined,
+		const duplicates = new Map<string, number>();
+		const ret: Record<string, any> = {};
+
+		for (const ms of context.multilevelSensors) {
+			const id = ms.label
+				.toLowerCase()
+				.replace(/[()]+/g, "")
+				.replace(/ /g, "_");
+			const count = duplicates.get(id) ?? 0;
+			duplicates.set(id, count + 1);
+
+			const stateId = id + (count > 0 ? `_${count + 1}` : "");
+			ret[stateId] = ms.value;
+		}
+
+		for (const bs of context.binarySensors) {
+			const id = bs.label.toLowerCase();
+			const count = duplicates.get(id) ?? 0;
+			duplicates.set(id, count + 1);
+
+			const stateId = id + (count > 0 ? `_${count + 1}` : "");
+			ret[stateId] = bs.value;
+		}
+
+		for (const ss of context.specialSensors) {
+			const id = ss.type.toLowerCase();
+			const count = duplicates.get(id) ?? 0;
+			duplicates.set(id, count + 1);
+
+			const stateId = id + (count > 0 ? `_${count + 1}` : "");
+			if (ss.type === "text") {
+				ret[stateId] = ss.value;
+			} else if (ss.type === "raw") {
+				ret[stateId] = ss.value.toString("hex");
+			} else if (ss.type === "timestamp") {
+				ret[stateId] = ss.value.getTime();
+			}
+		}
+
+		for (const evt of context.events) {
+			const id = evt.type.toLowerCase();
+			const count = duplicates.get(id) ?? 0;
+			duplicates.set(id, count + 1);
+			const stateId = id + (count > 0 ? `_${count + 1}` : "");
+
+			ret[stateId] = evt.event ?? null;
+			if (evt.type === "dimmer") {
+				ret[`${stateId}_steps`] = evt.event?.steps ?? null;
+			}
+		}
+
+		return ret;
+	},
 };
 
 export = plugin as Plugin;
